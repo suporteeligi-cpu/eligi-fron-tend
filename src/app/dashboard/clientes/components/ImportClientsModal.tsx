@@ -22,6 +22,47 @@ interface PreviewContact {
   name: string; phone: string; phoneRaw: string
   email: string | null; cpf: string | null; cpfValid: boolean
   reason?: string; existingId?: string; existingName?: string
+  /** O que "Completar" preencheria neste repetido (back de nov/2026). */
+  fills?: string[]
+}
+
+/* @eligi:import-lotes — o back recusa mais de 5.000 contatos por envio
+   (IMPORT_MAX_CONTACTS). A tela analisa em partes de 4.000 e grava em partes
+   de 2.000, uma por vez. Repetir e seguro: o back acha repetido pelo telefone. */
+const PREVIEW_CHUNK = 4000
+const CONFIRM_CHUNK = 2000
+
+function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
+  return out
+}
+
+/** Junta as analises das partes. O mesmo telefone em partes diferentes vira repetido. */
+function mergePreviews(parts: PreviewResult[]): PreviewResult {
+  const seen = new Set<string>()
+  const news: PreviewContact[] = []
+  const duplicates: PreviewContact[] = []
+  const invalid: PreviewContact[] = []
+  for (const p of parts) {
+    for (const c of p.news) {
+      if (seen.has(c.phone)) duplicates.push({ ...c, reason: 'Repetido na lista importada' })
+      else { seen.add(c.phone); news.push(c) }
+    }
+    for (const c of p.duplicates) {
+      if (c.existingId && !seen.has(c.phone)) { seen.add(c.phone); duplicates.push(c) }
+      else duplicates.push(c.existingId ? { ...c, reason: 'Repetido na lista importada', existingId: undefined, fills: [] } : c)
+    }
+    invalid.push(...p.invalid)
+  }
+  const received = parts.reduce((n, p) => n + p.totals.received, 0)
+  return { news, duplicates, invalid, totals: { received, news: news.length, duplicates: duplicates.length, invalid: invalid.length } }
+}
+
+function apiMessage(e: unknown): string | null {
+  const msg = (e as { response?: { data?: { message?: unknown; error?: unknown } } })?.response?.data
+  const m = msg?.message ?? msg?.error
+  return typeof m === 'string' && m.trim() ? m : null
 }
 interface PreviewResult {
   news: PreviewContact[]; duplicates: PreviewContact[]; invalid: PreviewContact[]
@@ -45,6 +86,7 @@ export default function ImportClientsModal({ isMobile, onClose, onDone }: Props)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState<string | null>(null)
   const [result, setResult]   = useState<{ created: number; updated: number; skipped: number } | null>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   // ─── Etapa 1 → 2: parseia e chama /preview ──────────────────────────────
@@ -56,12 +98,15 @@ export default function ImportClientsModal({ isMobile, onClose, onDone }: Props)
     setError(null)
     setLoading(true)
     try {
-      const res = await api.post('/clients/import/preview', { contacts })
-      const data: PreviewResult = res.data?.data ?? res.data
-      setPreview(data)
+      const parts: PreviewResult[] = []
+      for (const part of chunk(contacts, PREVIEW_CHUNK)) {
+        const res = await api.post('/clients/import/preview', { contacts: part })
+        parts.push(res.data?.data ?? res.data)
+      }
+      setPreview(parts.length === 1 ? parts[0] : mergePreviews(parts))
       setStep('preview')
-    } catch {
-      setError('Erro ao analisar os contatos. Tente novamente.')
+    } catch (e) {
+      setError(apiMessage(e) ?? 'Erro ao analisar os contatos. Tente novamente.')
     } finally {
       setLoading(false)
     }
@@ -92,19 +137,50 @@ export default function ImportClientsModal({ isMobile, onClose, onDone }: Props)
       const toRaw = (c: PreviewContact): RawContact => ({
         name: c.name, phone: c.phone, email: c.email, cpf: c.cpfValid ? c.cpf : null,
       })
-      const res = await api.post('/clients/import/confirm', {
-        news:              preview.news.map(toRaw),
-        duplicates:        preview.duplicates.map(toRaw),
-        duplicateStrategy: strategy,
-      })
-      setResult(res.data?.data ?? res.data)
-      setStep('result')
-    } catch {
-      setError('Erro ao importar. Tente novamente.')
+      // Repetido dentro da propria lista nao vai: o primeiro ja esta em news/duplicates.
+      const items = [
+        ...preview.news.map(c => ({ kind: 'news' as const, c })),
+        ...preview.duplicates.filter(c => c.existingId).map(c => ({ kind: 'dup' as const, c })),
+      ]
+      const total = { created: 0, updated: 0, skipped: 0 }
+      let done = 0
+      setProgress({ done: 0, total: items.length })
+      try {
+        for (const part of chunk(items, CONFIRM_CHUNK)) {
+          const res = await api.post('/clients/import/confirm', {
+            news:              part.filter(i => i.kind === 'news').map(i => toRaw(i.c)),
+            duplicates:        part.filter(i => i.kind === 'dup').map(i => toRaw(i.c)),
+            duplicateStrategy: strategy,
+          })
+          const r = res.data?.data ?? res.data
+          total.created += r?.created ?? 0
+          total.updated += r?.updated ?? 0
+          total.skipped += r?.skipped ?? 0
+          done += part.length
+          setProgress({ done, total: items.length })
+        }
+        setResult(total)
+        setStep('result')
+      } catch (e) {
+        // Parou no meio: o que ja foi gravado fica. Importar de novo nao duplica.
+        if (done > 0) {
+          setResult(total)
+          setStep('result')
+          setError(`Parou depois de ${done} de ${items.length} contatos. Os já importados ficaram; importe de novo para terminar (não duplica).`)
+        } else {
+          setError(apiMessage(e) ?? 'Erro ao importar. Tente novamente.')
+        }
+      }
     } finally {
       setLoading(false)
+      setProgress(null)
     }
   }
+
+  /* Repetidos com algo a completar. Back antigo (sem `fills`) = todos os repetidos do banco. */
+  const fillable = preview
+    ? preview.duplicates.filter(c => c.existingId && (c.fills === undefined || c.fills.length > 0)).length
+    : 0
 
   if (typeof document === 'undefined') return null
 
@@ -240,9 +316,15 @@ export default function ImportClientsModal({ isMobile, onClose, onDone }: Props)
                         background: strategy === s ? colors.red.gradient : '#fff',
                         color: strategy === s ? '#fff' : colors.gray[700],
                       }}>
-                        {s === 'skip' ? 'Pular' : 'Atualizar dados'}
+                        {s === 'skip' ? 'Pular' : 'Completar o que falta'}
                       </button>
                     ))}
+                  </div>
+                  {/* @eligi:import-completar — regra do back desde nov/2026 */}
+                  <div style={{ fontSize: 12, color: colors.gray[700], marginTop: 8, lineHeight: 1.4 }}>
+                    {strategy === 'update'
+                      ? `Preenche só e-mail e CPF que estiverem em branco. O nome nunca muda. ${fillable} cadastro(s) têm algo para completar.`
+                      : 'Os clientes que já existem ficam como estão.'}
                   </div>
                 </div>
               )}
@@ -282,11 +364,13 @@ export default function ImportClientsModal({ isMobile, onClose, onDone }: Props)
             <button onClick={() => setStep('source')} style={{ ...secondaryBtn, flex: 1 }}>Voltar</button>
             <button
               onClick={handleConfirm}
-              disabled={loading || (preview.totals.news === 0 && (strategy === 'skip' || preview.totals.duplicates === 0))}
+              disabled={loading || (preview.totals.news === 0 && (strategy === 'skip' || fillable === 0))}
               style={{ ...primaryBtn, flex: 2, opacity: loading ? 0.6 : 1 }}
             >
               {loading ? <Loader2 size={15} className="spin" /> : null}
-              Importar {preview.totals.news + (strategy === 'update' ? preview.totals.duplicates : 0)} cliente(s)
+              {progress
+                ? `Importando ${progress.done} de ${progress.total}…`
+                : `Importar ${preview.totals.news + (strategy === 'update' ? fillable : 0)} cliente(s)`}
             </button>
           </div>
         )}
