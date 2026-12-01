@@ -25,9 +25,9 @@ const SAMPLE = [
   { time: '13:15–14:45', name: 'Mariana R.',     svc: 'Fibra de vidro',     color: '#22c55e' },
 ]
 
+// @eligi:aparencia-card-c - dez/2026: um estilo so (direcao C) ate as variacoes chegarem
 const OPTIONS: Array<{ value: AgendaCardStyle; label: string; description: string }> = [
-  { value: 'classic', label: 'Clássico', description: 'Cores cheias. Dá para reconhecer o serviço de longe.' },
-  { value: 'clean',   label: 'Suave',    description: 'Tons claros com uma faixa colorida. A agenda fica mais calma.' },
+  { value: 'clean', label: 'Padrão', description: 'Tons claros da cor do serviço, com pago, clube e avisos escritos no cartão.' },
 ]
 
 const INK = '#111114'
@@ -71,8 +71,7 @@ function MiniCard({ time, name, svc, color, clean }: {
       borderRadius: 8,
       padding: '5px 9px 6px',
       background: clean ? pastelOf(color) : colorToGradient(color),
-      border: clean ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(255,255,255,0.15)',
-      borderLeft: strip ? `4px solid ${strip}` : undefined,
+      border: strip && /^#[0-9a-fA-F]{6}$/.test(strip) ? `1px solid ${strip}59` : '1px solid rgba(0,0,0,0.05)', // @eligi:aparencia-mini-c
       boxShadow: clean ? '0 1px 2px rgba(0,0,0,0.05)' : '0 2px 6px rgba(0,0,0,0.10)',
       display: 'flex', flexDirection: 'column', gap: 1, overflow: 'hidden',
     }}>

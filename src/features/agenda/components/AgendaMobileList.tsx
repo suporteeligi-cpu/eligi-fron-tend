@@ -762,7 +762,7 @@ export default function AgendaMobileList({
                     }} />
                   ) : (
                     <div className={isWaiting ? 'lp-waiting' : ''} style={{ width:'100%', height:'100%' }}>
-                      <MobileBookingCard booking={b} height={height} />
+                      <MobileBookingCard booking={b} height={height} narrow={totalCols > 1} /* @eligi:card-c-mob-narrow */ />
                     </div>
                   )}
 

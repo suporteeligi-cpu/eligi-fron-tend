@@ -756,7 +756,7 @@ export default function AgendaIPadList({
                         }} />
                       ) : (
                         <div className={isWaiting ? 'ip-waiting' : ''} style={{ width:'100%', height:'100%' }}>
-                          <BookingCard booking={b} totalHeight={height} />
+                          <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} /* @eligi:card-c-ipad-narrow */ />
                         </div>
                       )}
 

@@ -11,15 +11,13 @@ import type { AgendaCardStyle } from '@/features/agenda/utils/contrast'
 const STORAGE_KEY  = 'eligi-card-style'
 const CHANGE_EVENT = 'eligi-card-style-changed'
 
-let cached: AgendaCardStyle = 'classic'
+let cached: AgendaCardStyle = 'clean' // @eligi:card-c-style-default
 let hydrated = false
 
+// @eligi:card-c-style-read - dez/2026: Classico e Suave sairam, o card da agenda
+// e a direcao C (base pastel). A chave fica para as variacoes da C que vem depois.
 function readStorage(): AgendaCardStyle {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'clean' ? 'clean' : 'classic'
-  } catch {
-    return 'classic'
-  }
+  return 'clean'
 }
 
 function getSnapshot(): AgendaCardStyle {
@@ -31,7 +29,7 @@ function getSnapshot(): AgendaCardStyle {
 }
 
 function getServerSnapshot(): AgendaCardStyle {
-  return 'classic'
+  return 'clean' // @eligi:card-c-style-ssr
 }
 
 function subscribe(onStoreChange: () => void): () => void {

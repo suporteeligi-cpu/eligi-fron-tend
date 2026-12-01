@@ -762,7 +762,7 @@ export default function AgendaGrid({
                       }}
                       onClick={e => onCardClick(e, b)}
                     >
-                      <BookingCard booking={b} totalHeight={height} />
+                      <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} /* @eligi:card-c-grid-narrow */ />
 
                       {(height > 18 || isThisResize) && (
                         <div
