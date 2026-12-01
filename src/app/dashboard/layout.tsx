@@ -23,6 +23,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
 
   useEffect(() => {
+    // @eligi:onb-welcome-redirect — o Raio-X (/comece) chega em
+    // /dashboard?welcome=express&loss=N: leva pra tela de boas-vindas.
+    if (pathname === '/dashboard') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('welcome') === 'express') {
+        router.replace(`/bem-vindo?origem=raiox&perda=${encodeURIComponent(params.get('loss') ?? '')}`)
+        return
+      }
+    }
+
     // !user → o useAuth é dono do redirect de auth (hard nav no caso 'expired');
     // não redirecionamos aqui pra não ricochetear no estado 'offline'.
 
@@ -40,8 +50,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     // Gate retroativo: SOLO que concluiu mas nunca decidiu fixo/domicilio
     if (!loading && user && user.role === 'BUSINESS_OWNER' && user.onboardingDone &&
         user.journeyType === 'SOLO' && user.serviceMode == null &&
-        pathname !== '/onboarding/service-mode') {
-      router.replace('/onboarding/service-mode')
+        pathname !== '/definir-atendimento') { // @eligi:onb-gate-definir — a rota antiga nao existia (loop)
+      router.replace('/definir-atendimento')
       return
     }
 

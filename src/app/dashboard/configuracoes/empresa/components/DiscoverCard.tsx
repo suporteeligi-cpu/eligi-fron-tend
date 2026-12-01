@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { Check, Loader2 } from 'lucide-react'
 import api from '@/shared/lib/apiClient'
 import { inkLight, transitions } from '@/shared/theme'
+import { SEGMENT_LABEL } from '@/features/onboarding/segments' // @eligi:discover-seg-import
 
 export type DiscoverPendencia = 'ENDERECO' | 'SERVICO' | 'PROFISSIONAL' | 'ASSINATURA'
 
@@ -44,16 +45,8 @@ const INK = '#111114'
 const INK2 = '#4b4b52'
 const INK3 = '#8a8a93'
 
-const TIPOS: Record<string, string> = {
-  BARBEARIA: 'Barbearia',
-  SALAO_BELEZA: 'Salão de beleza',
-  CLINICA_ESTETICA: 'Clínica de estética',
-  SOBRANCELHAS_CILIOS: 'Sobrancelhas e cílios',
-  ESMALTERIA: 'Esmalteria',
-  CLINICA_DEPILACAO: 'Clínica de depilação',
-  SPA_CAPILAR: 'Spa capilar',
-  STUDIO: 'Studio',
-}
+// @eligi:discover-seg-labels — rotulos dos 21 segmentos num lugar so.
+const TIPOS: Record<string, string> = SEGMENT_LABEL
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 

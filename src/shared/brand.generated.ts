@@ -75,6 +75,22 @@ export const brand = {
     "gradientTo": "#c2410c",
     "spark": "#fbbf24"
   },
+  "surfaceWarm": {
+    "page": "#faf6ef",
+    "soft": "#f5efe6",
+    "tint": "#f0e7da",
+    "border": "#e8e0d4",
+    "borderStrong": "#d3c7b6"
+  },
+  "stateOn": {
+    "border": "#16a34a",
+    "bgFrom": "#f0fdf4",
+    "bgTo": "#dcfce7",
+    "ink": "#15803d",
+    "trackFrom": "#22c55e",
+    "trackTo": "#16a34a",
+    "shadow": "inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 6px rgba(22,163,74,0.22)"
+  },
   "radius": {
     "brandMin": 2,
     "brandMax": 4,
