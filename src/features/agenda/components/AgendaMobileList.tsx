@@ -173,7 +173,7 @@ interface Props {
   bookings:         AgendaBooking[]
   blocks:           AgendaBlock[]
   workingHours?:    WorkingHours
-  onDeleteBlock:    (id: string) => void
+  onDeleteBlock:    (id: string) => Promise<void> | void // @eligi:bd-await-mobile-type
   onUpdateBlock:    (block: AgendaBlock) => void
   onOpenBlockModal?:(time?: string, profId?: string) => void
   /** @eligi:vac-fe-mobile-prop — ferias mudaram pelo atalho: recarrega o dia */
@@ -583,7 +583,7 @@ export default function AgendaMobileList({
         <BlockEditModal
           block={editBlock} professionals={professionals}
           onClose={() => setEditBlock(null)}
-          onDeleted={id => { onDeleteBlock(id); setEditBlock(null) }}
+          onDeleted={async id => { await onDeleteBlock(id); setEditBlock(null) }} /* @eligi:bd-await-mobile-call */
           onUpdated={u  => { onUpdateBlock(u);  setEditBlock(null) }}
         />
       )}

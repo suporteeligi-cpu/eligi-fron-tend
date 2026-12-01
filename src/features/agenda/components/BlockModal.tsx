@@ -8,6 +8,8 @@ import { colors, typography, radius, shadows, transitions } from '@/shared/theme
 import MobileSheet from '@/app/components/ui/MobileSheet'
 import api from '@/shared/lib/apiClient'
 import dayjs from 'dayjs'
+import { blockStartOptions, blockEndOptions, nextBlockEnd } from '../utils/blockTime' // @eligi:bt-import-bm
+import { useBlockPermission } from '../hooks/useBlockPermission'
 
 interface Props {
   professionals:  AgendaProfessional[]
@@ -18,23 +20,15 @@ interface Props {
   onCreated:      (block: { id: string; professionalId: string; date: string; startTime: string; endTime: string; reason: string | null }) => void
 }
 
-function generateTimeOptions(): string[] {
-  const opts: string[] = []
-  for (let h = 0; h < 24; h++)
-    for (let m = 0; m < 60; m += 15)
-      opts.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`)
-  return opts
-}
-const TIME_OPTIONS = generateTimeOptions()
-
-function defaultEnd(start: string): string {
-  const [h, m] = start.split(':').map(Number)
-  const total  = h * 60 + m + 60
-  return `${String(Math.floor(total/60) % 24).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
-}
+// @eligi:bt-helpers - horarios no passo da grade (utils/blockTime.ts)
+const defaultEnd = nextBlockEnd
 
 export default function BlockModal({ professionals, selectedDate, initialTime, initialProfId, onClose, onCreated }: Props) {
-  const [profId,    setProfId]    = useState(initialProfId ?? professionals[0]?.id ?? '')
+  // @eligi:bp-bm-state - so oferece quem o usuario pode bloquear
+  const { canFor } = useBlockPermission()
+  const allowedProfs = professionals.filter(p => canFor(p.id))
+  const [profId,    setProfId]    = useState(() =>
+    initialProfId && canFor(initialProfId) ? initialProfId : (allowedProfs[0]?.id ?? ''))
   const [startTime, setStartTime] = useState(initialTime ?? '09:00')
   const [endTime,   setEndTime]   = useState(defaultEnd(initialTime ?? '09:00'))
   const [reason,    setReason]    = useState('')
@@ -43,9 +37,11 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
 
   const dateStr  = dayjs(selectedDate).format('YYYY-MM-DD')
   const dateLabel = dayjs(selectedDate).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
+  const startOptions = blockStartOptions(startTime) // @eligi:bt-opts-bm
+  const endOptions   = blockEndOptions(startTime, endTime)
 
   async function handleSave() {
-    if (!profId) { setError('Selecione um profissional'); return }
+    if (!profId) { setError(allowedProfs.length ? 'Selecione um profissional' : 'Você só pode bloquear a sua própria agenda'); return } // @eligi:bp-bm-save
     if (startTime >= endTime) { setError('Horário de início deve ser antes do fim'); return }
     try {
       setSaving(true); setError(null)
@@ -92,12 +88,12 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
       )}
 
       {/* Profissional */}
-      {professionals.length > 1 && (
+      {allowedProfs.length > 1 && ( /* @eligi:bp-bm-list */
         <div style={{ marginBottom:14 }}>
           <span className="bm-lbl">Profissional</span>
           <div style={{ position:'relative' }}>
             <select className="bm-sel" value={profId} onChange={e => setProfId(e.target.value)}>
-              {professionals.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {allowedProfs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}{/* @eligi:bp-bm-opts */}
             </select>
             <div style={{ position:'absolute', right:12, top:'50%', transform:'translateY(-50%)', pointerEvents:'none', fontSize:10, color:colors.gray.dimText }}>▾</div>
           </div>
@@ -110,7 +106,7 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
           <span className="bm-lbl">Início</span>
           <div style={{ position:'relative' }}>
             <select className="bm-sel" value={startTime} onChange={e => { setStartTime(e.target.value); if (e.target.value >= endTime) setEndTime(defaultEnd(e.target.value)) }}>
-              {TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+              {startOptions.map(t => <option key={t} value={t}>{t}</option>)}{/* @eligi:bt-start-bm */}
             </select>
             <div style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', pointerEvents:'none', fontSize:10, color:colors.gray.dimText }}>▾</div>
           </div>
@@ -119,7 +115,7 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
           <span className="bm-lbl">Fim</span>
           <div style={{ position:'relative' }}>
             <select className="bm-sel" value={endTime} onChange={e => setEndTime(e.target.value)}>
-              {TIME_OPTIONS.filter(t => t > startTime).map(t => <option key={t} value={t}>{t}</option>)}
+              {endOptions.map(t => <option key={t} value={t}>{t}</option>)}{/* @eligi:bt-end-bm */}
             </select>
             <div style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', pointerEvents:'none', fontSize:10, color:colors.gray.dimText }}>▾</div>
           </div>

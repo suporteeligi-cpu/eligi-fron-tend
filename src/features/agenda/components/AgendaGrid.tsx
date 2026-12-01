@@ -77,7 +77,7 @@ interface Props {
   blocks:           AgendaBlock[]
   workingHours?:    WorkingHours
   onOpenBlockModal?:(time?: string, profId?: string) => void
-  onDeleteBlock?:   (id: string) => void
+  onDeleteBlock?:   (id: string) => Promise<void> | void // @eligi:bd-await-grid-type
   onUpdateBlock?:   (block: AgendaBlock) => void
   collapsed:        string[]
   onToggleCollapse: (id: string) => void
@@ -499,7 +499,7 @@ export default function AgendaGrid({
         <BlockEditModal
           block={editBlock} professionals={professionals}
           onClose={() => setEditBlock(null)}
-          onDeleted={id => { onDeleteBlock?.(id); setEditBlock(null) }}
+          onDeleted={async id => { await onDeleteBlock?.(id); setEditBlock(null) }} /* @eligi:bd-await-grid-call */
           onUpdated={u  => { onUpdateBlock?.(u);  setEditBlock(null) }}
         />
       )}

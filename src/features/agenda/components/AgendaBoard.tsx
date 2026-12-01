@@ -12,6 +12,7 @@ import AgendaMobileList  from './AgendaMobileList'
 import SideCheckoutPanel from '@/features/booking/components/SideCheckoutPanel'
 import BookingViewPanel  from '@/features/booking/components/BookingViewPanel'
 import BlockModal        from './BlockModal'
+import { getApiError }   from '../utils/api-error' // @eligi:bd-await-board-import
 
 import { useAgendaStore }  from '../hooks/useAgendaStore'
 import { useAgendaSocket } from '../hooks/useAgendaSocket'
@@ -240,8 +241,11 @@ export default function AgendaBoard({ professionals, businessId, externalDate, o
     try {
       await api.delete(`/blocks/${blockId}`)
       removeBlock(dateStr, blockId)
-    } catch {
-      /* silencioso */
+    } catch (e: unknown) {
+      // @eligi:bd-await-board-throw - o modal mostra o erro; antes era engolido e o
+      // bloqueio "sumia" da tela para voltar no proximo carregamento.
+      console.error('[agenda] falha ao remover bloqueio', { blockId, status: getApiError(e).status })
+      throw e
     }
   }, [dateStr, removeBlock])
 

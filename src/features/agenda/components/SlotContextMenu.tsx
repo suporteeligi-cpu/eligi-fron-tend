@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { Calendar, Ban, X } from 'lucide-react'
 import { colors, typography, radius, shadows, transitions, glass } from '@/shared/theme'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useBlockPermission } from '../hooks/useBlockPermission' // @eligi:bp-ctx-import
 
 interface Props {
   x:            number
@@ -37,7 +38,8 @@ export default function SlotContextMenu({ x, y, time, profId, onClose, onNewBook
     }
   }, [onClose])
 
-  const actions = [
+  const { canFor } = useBlockPermission() // @eligi:bp-ctx-hook
+  const allActions = [
     {
       icon: <Calendar size={isMobile?22:15} color={colors.red.DEFAULT} strokeWidth={2} />,
       label: 'Novo agendamento',
@@ -53,6 +55,8 @@ export default function SlotContextMenu({ x, y, time, profId, onClose, onNewBook
       accent: false,
     },
   ]
+  // @eligi:bp-ctx-filter - "Bloquear" so para quem pode bloquear esta coluna
+  const actions = allActions.filter((_, i) => i === 0 || canFor(profId))
 
   if (isMobile) {
     // ── Mobile: bottom sheet ──────────────────────────────────────────────────

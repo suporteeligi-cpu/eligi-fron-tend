@@ -9,29 +9,20 @@ import MobileSheet from '@/app/components/ui/MobileSheet'
 import { createPortal } from 'react-dom'
 import api from '@/shared/lib/apiClient'
 import dayjs from 'dayjs'
+import { blockStartOptions, blockEndOptions, nextBlockEnd } from '../utils/blockTime' // @eligi:bt-import-em
+import { useBlockPermission } from '../hooks/useBlockPermission'
+import { getApiError } from '../utils/api-error'
 
 interface Props {
   block:         AgendaBlock
   professionals: AgendaProfessional[]
   onClose:       () => void
-  onDeleted:     (id: string) => void
+  onDeleted:     (id: string) => Promise<void> | void // @eligi:bd-await-type
   onUpdated:     (block: AgendaBlock) => void
 }
 
-function generateTimeOptions(): string[] {
-  const opts: string[] = []
-  for (let h = 0; h < 24; h++)
-    for (let m = 0; m < 60; m += 15)
-      opts.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`)
-  return opts
-}
-const TIME_OPTIONS = generateTimeOptions()
-
-function defaultEnd(start: string): string {
-  const [h, m] = start.split(':').map(Number)
-  const total  = h * 60 + m + 60
-  return `${String(Math.floor(total/60)%24).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
-}
+// @eligi:bt-helpers - horarios no passo da grade (utils/blockTime.ts)
+const defaultEnd = nextBlockEnd
 
 function ConfirmDelete({ onConfirm, onCancel, deleting }: { onConfirm:()=>void; onCancel:()=>void; deleting:boolean }) {
   return createPortal(
@@ -66,6 +57,12 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
   const [confirmDel, setConfirmDel] = useState(false)
 
   const profName  = professionals.find(p => p.id === block.professionalId)?.name ?? 'Profissional'
+  // @eligi:bp-em-flags - quem nao pode mexer ve o bloqueio, mas nao salva nem remove
+  const { canFor } = useBlockPermission()
+  const canEdit      = canFor(block.professionalId)
+  const allowedProfs = professionals.filter(p => p.id === block.professionalId || canFor(p.id))
+  const startOptions = blockStartOptions(startTime)
+  const endOptions   = blockEndOptions(startTime, endTime)
   const dateLabel = dayjs(block.date).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
 
   async function handleSave() {
@@ -81,14 +78,16 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
     } finally { setSaving(false) }
   }
 
+  // @eligi:bd-await-del - so fecha depois que o servidor confirmou a remocao
   async function handleDelete() {
     try {
       setDeleting(true); setError(null)
-      // O AgendaBoard já faz a chamada DELETE — aqui só notifica o pai
-      onDeleted(block.id)
+      await onDeleted(block.id)
       onClose()
-    } catch { setError('Erro ao remover bloqueio') }
-    finally  { setDeleting(false) }
+    } catch (e: unknown) {
+      setConfirmDel(false)
+      setError(getApiError(e).message ?? 'Não foi possível remover o bloqueio. Tente novamente.')
+    } finally { setDeleting(false) }
   }
 
   const footer = (
@@ -97,11 +96,12 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
         <button onClick={onClose} style={{flex:1,padding:'12px',borderRadius:radius.sm,border:`1px solid ${colors.gray.borderMd}`,background:'transparent',fontSize:typography.scale.base,fontWeight:typography.weight.semibold,cursor:'pointer',color:typography.color.secondary,fontFamily:typography.fontFamily}}>
           Cancelar
         </button>
-        <button onClick={handleSave} disabled={saving} style={{flex:2,padding:'12px',borderRadius:radius.sm,border:'none',background:colors.slate.gradient,color:'#fff',fontSize:typography.scale.base,fontWeight:typography.weight.bold,cursor:saving?'not-allowed':'pointer',opacity:saving?0.7:1,fontFamily:typography.fontFamily}}>
+        <button onClick={handleSave} disabled={saving || !canEdit} /* @eligi:bp-em-save */ style={{flex:2,padding:'12px',borderRadius:radius.sm,border:'none',background:colors.slate.gradient,color:'#fff',fontSize:typography.scale.base,fontWeight:typography.weight.bold,cursor:saving?'not-allowed':'pointer',opacity:saving?0.7:1,fontFamily:typography.fontFamily}}>
           {saving?'Salvando...':'Salvar alterações'}
         </button>
       </div>
-      <button onClick={()=>setConfirmDel(true)} style={{width:'100%',padding:'11px',borderRadius:radius.sm,border:`1px solid rgba(220,38,38,0.2)`,background:'rgba(220,38,38,0.06)',color:colors.red.DEFAULT,fontSize:typography.scale.sm,fontWeight:typography.weight.bold,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,fontFamily:typography.fontFamily,transition:transitions.fast}}>
+      {!canEdit && <p style={{margin:0,fontSize:typography.scale.sm,color:typography.color.muted,textAlign:'center'}}>Só o dono, o gerente ou o próprio profissional alteram este bloqueio.</p>}
+      <button onClick={()=>setConfirmDel(true)} disabled={!canEdit} /* @eligi:bp-em-del */ style={{width:'100%',padding:'11px',borderRadius:radius.sm,border:`1px solid rgba(220,38,38,0.2)`,background:'rgba(220,38,38,0.06)',color:colors.red.DEFAULT,fontSize:typography.scale.sm,fontWeight:typography.weight.bold,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,fontFamily:typography.fontFamily,transition:transitions.fast}}>
         <Trash2 size={14} strokeWidth={2}/> Remover bloqueio
       </button>
     </div>
@@ -119,12 +119,12 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
 
         {error && <div style={{marginBottom:14,padding:'9px 12px',borderRadius:radius.sm,background:'rgba(220,38,38,0.06)',border:`1px solid ${colors.red.border}`,color:colors.red.dark,fontSize:typography.scale.sm}}>{error}</div>}
 
-        {professionals.length > 1 && (
+        {allowedProfs.length > 1 && ( /* @eligi:bp-em-list */
           <div style={{marginBottom:14}}>
             <span className="bem-lbl">Profissional</span>
             <div style={{position:'relative'}}>
               <select className="bem-sel" value={profId} onChange={e=>setProfId(e.target.value)}>
-                {professionals.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                {allowedProfs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{/* @eligi:bp-em-opts */}
               </select>
               <div style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
             </div>
@@ -136,7 +136,7 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
             <span className="bem-lbl">Início</span>
             <div style={{position:'relative'}}>
               <select className="bem-sel" value={startTime} onChange={e=>{setStartTime(e.target.value);if(e.target.value>=endTime)setEndTime(defaultEnd(e.target.value))}}>
-                {TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+                {startOptions.map(t=><option key={t} value={t}>{t}</option>)}{/* @eligi:bt-start-em */}
               </select>
               <div style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
             </div>
@@ -145,7 +145,7 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
             <span className="bem-lbl">Fim</span>
             <div style={{position:'relative'}}>
               <select className="bem-sel" value={endTime} onChange={e=>setEndTime(e.target.value)}>
-                {TIME_OPTIONS.filter(t=>t>startTime).map(t=><option key={t} value={t}>{t}</option>)}
+                {endOptions.map(t=><option key={t} value={t}>{t}</option>)}{/* @eligi:bt-end-em */}
               </select>
               <div style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
             </div>
