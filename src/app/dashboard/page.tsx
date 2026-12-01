@@ -60,6 +60,8 @@ import RevenueSparkline        from './components/RevenueSparkline'
 import TopProfessionalsCard    from './components/TopProfessionalsCard'
 import TodayScheduleCard       from './components/TodayScheduleCard'
 import PrioritiesCard          from './components/PrioritiesCard'
+import MissionCard from '@/features/onboarding/components/MissionCard' // @eligi:dash-mission-import
+import { useOnboardingChecklist } from '@/features/dashboard/hooks/useOnboardingChecklist'
 import PeriodSelector          from './components/PeriodSelector'
 import OnlineChannelCard      from './components/OnlineChannelCard'
 import OverdueBanner           from './components/OverdueBanner' // @eligi:odue-banner-import
@@ -353,6 +355,9 @@ function TickerPill({ item }: { item: TickerItem }) {
 
 export default function DashboardPage() {
   const { user: authUser } = useAuth()
+  // @eligi:dash-checklist-once — um fetch do checklist para Prioridades e
+  // Missao de lancamento; so o dono tem checklist.
+  const checklist = useOnboardingChecklist(authUser?.role === 'BUSINESS_OWNER')
 
   const mode     = useDeviceMode()
   const isMobile = mode === 'mobile'
@@ -502,6 +507,13 @@ export default function DashboardPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
+            {/* @eligi:dash-mission-card — Missao de lancamento (some quando concluida) */}
+            <MissionCard
+              checklist={checklist}
+              slug={authUser?.businessSlug ?? null}
+              businessId={authUser?.businessId ?? null}
+            />
+
             {/* ── Ticker de KPIs ── */}
             <div
               className="eligi-ticker eligi-bleed"
@@ -520,7 +532,7 @@ export default function DashboardPage() {
             </div>
 
             {/* ── Prioridades ── */}
-            <PrioritiesCard alerts={data.alerts} fiscal={data.fiscal} />
+            <PrioritiesCard alerts={data.alerts} fiscal={data.fiscal} checklist={checklist} /> {/* @eligi:dash-prio-checklist */}
 
             {/* ── Receita + Top profissionais ── */}
             <div className="eligi-duo">

@@ -31,9 +31,9 @@ import {
 import { colors, typography, radius, shadows, glassCard, inkLight } from '@/shared/theme'
 import { DashboardAlerts, DashboardFiscal } from '@/features/dashboard/types'
 import { fmtBRL } from '@/features/dashboard/utils/format'
-import {
-  useOnboardingChecklist,
+import type {
   ChecklistItem,
+  OnboardingChecklistState, // @eligi:prio-checklist-prop
 } from '@/features/dashboard/hooks/useOnboardingChecklist'
 import ChecklistRow from './ChecklistRow'
 
@@ -182,12 +182,15 @@ function PriorityRow({
 export default function PrioritiesCard({
   alerts,
   fiscal,
+  checklist,
 }: {
   alerts: DashboardAlerts
   fiscal: DashboardFiscal | null
+  /** Vem da pagina: a Missao de lancamento le o mesmo dado (uma chamada so). */
+  checklist: OnboardingChecklistState // @eligi:prio-checklist-from-page
 }) {
   const router = useRouter()
-  const { data, failed, loaded, reload } = useOnboardingChecklist()
+  const { data, failed, loaded, reload } = checklist
   const [openChecklist, setOpenChecklist] = useState(false)
 
   const goTo = useCallback((href: string) => { router.push(href) }, [router])

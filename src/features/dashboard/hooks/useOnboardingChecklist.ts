@@ -67,7 +67,8 @@ export interface OnboardingChecklistState {
   reload: () => void
 }
 
-export function useOnboardingChecklist(): OnboardingChecklistState {
+// @eligi:checklist-enabled — `enabled` falso nao busca (equipe nao tem checklist).
+export function useOnboardingChecklist(enabled = true): OnboardingChecklistState {
   const [data, setData]     = useState<ChecklistData | null>(null)
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -93,8 +94,9 @@ export function useOnboardingChecklist(): OnboardingChecklistState {
   }, [])
 
   useEffect(() => {
+    if (!enabled) return // @eligi:checklist-only-when-on
     reload()
-  }, [reload])
+  }, [reload, enabled])
 
   return { data, failed, loaded, reload }
 }

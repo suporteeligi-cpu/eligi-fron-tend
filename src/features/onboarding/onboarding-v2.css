@@ -21,7 +21,8 @@
   min-height: 100vh;
   min-height: 100dvh;
 }
-.obx-root :is(button, a, input, label):focus-visible {
+.obx-root :is(button, a, input, label):focus-visible,
+.obx-scope :is(button, a, input, label):focus-visible { /* @eligi:obx-scope-focus */
   outline: var(--obx-focus);
   outline-offset: 2px;
 }
