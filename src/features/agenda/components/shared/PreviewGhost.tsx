@@ -40,7 +40,7 @@ export default function PreviewGhost({ item, top, height, inset = 3, radius = 7 
   const clientName = item.clientName ?? 'Avulso'
 
   const cardStyle = useCardStyle()
-  const isClean   = cardStyle === 'clean'
+  const isClean   = cardStyle !== 'classic' // @eligi:card-style-ghost (os 3 estilos sao claros)
 
   const tTime      = isClean ? ACCENT : '#fff'
   const tPrimary   = isClean ? '#1c1c1e' : '#fff'

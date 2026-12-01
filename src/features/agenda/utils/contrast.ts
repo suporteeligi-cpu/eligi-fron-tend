@@ -64,7 +64,7 @@ export function inkFor(serviceColor?: string | null): CardInk {
    'clean'   = estilo Fresha: fundo pastel derivado da MESMA cor + faixa
    lateral na cor crua. 100% derivado — nada novo pra cadastrar no serviço. */
 
-export type AgendaCardStyle = 'classic' | 'clean'
+export type AgendaCardStyle = 'classic' | 'clean' | 'intense' | 'strip' // @eligi:card-style-type ('classic' so legado)
 
 /** Mistura com branco que define o pastel (decisão de produto — mockup, 86%). */
 export const PASTEL_MIX = 0.86
@@ -115,6 +115,33 @@ export function stripOf(serviceColor?: string | null): string {
   ])
 }
 
+// @eligi:card-surface - fundo e borda do card por estilo (dez/2026). Fonte unica:
+// a agenda (AgendaCardC) e a previa de Configuracoes > Aparencia usam esta funcao.
+//   clean   = Padrao: tom claro (86% branco) + borda na cor do servico
+//   intense = Intenso: tom forte (68% branco) + borda mais marcada
+//   strip   = Faixa: card branco + faixa lateral de 4px na cor do servico
+// Os tres sao fundo claro: tinta sempre escura (inkForPastel).
+export const INTENSE_MIX = 0.68
+
+export interface CardSurface {
+  background: string
+  border:     string
+  inset:      string | null // sombra interna da faixa (estilo strip)
+  padLeft:    number        // folga extra a esquerda para a faixa
+}
+
+export function cardSurface(style: AgendaCardStyle, serviceColor?: string | null): CardSurface {
+  const strip = stripOf(serviceColor)
+  const hex6  = /^#[0-9a-fA-F]{6}$/.test(strip)
+  if (style === 'strip') {
+    return { background: '#ffffff', border: '1px solid rgba(17,17,20,0.10)', inset: `inset 4px 0 0 ${strip}`, padLeft: 4 }
+  }
+  if (style === 'intense') {
+    return { background: pastelOf(serviceColor, INTENSE_MIX), border: `1px solid ${hex6 ? `${strip}8c` : 'rgba(17,17,20,0.14)'}`, inset: null, padLeft: 0 }
+  }
+  return { background: pastelOf(serviceColor), border: `1px solid ${hex6 ? `${strip}59` : 'rgba(17,17,20,0.10)'}`, inset: null, padLeft: 0 }
+}
+
 /** Tinta do modo clean — fundo pastel é sempre claro → tinta sempre escura. */
 export function inkForPastel(): CardInk {
   return DARK_INK
@@ -140,7 +167,7 @@ export function resizeHandleInk(
   serviceColor?: string | null,
   isNoShow?: boolean,
 ): ResizeHandleInk {
-  const isCleanCard = style === 'clean' && !!serviceColor && !isNoShow
+  const isCleanCard = style !== 'classic' && !!serviceColor && !isNoShow // @eligi:card-style-handle
   return isCleanCard ? HANDLE_DARK : HANDLE_LIGHT
 }
 

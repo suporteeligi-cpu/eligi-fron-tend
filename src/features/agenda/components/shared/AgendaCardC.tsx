@@ -17,7 +17,8 @@ import {
   ShoppingBag, Star, Repeat, StickyNote,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { pastelOf, stripOf, inkForPastel } from '../../utils/contrast'
+import { inkForPastel, cardSurface } from '../../utils/contrast'
+import { useCardStyle } from '@/hooks/useCardStyle' // @eligi:card-variant-import
 import { typography } from '@/shared/theme'
 import { brand } from '@/shared/brand.generated'
 import { AgendaBooking } from '../../types'
@@ -75,10 +76,7 @@ export function buildSeals(b: AgendaBooking): Seal[] {
   return out
 }
 
-function borderOf(serviceColor?: string): string {
-  const strip = stripOf(serviceColor)
-  return /^#[0-9a-fA-F]{6}$/.test(strip) ? `${strip}59` : 'rgba(17,17,20,0.10)'
-}
+// @eligi:card-variant-noborderof - fundo/borda agora vem de cardSurface (contrast.ts)
 
 /** Moedinha colorida com o icone do selo. `ring` = borda branca (quando fica sobre o card). */
 function Coin({ seal, size, ring = false, index = 0, overlap = false }: {
@@ -130,6 +128,7 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   isDragging?: boolean
 }) {
   const ink      = inkForPastel()
+  const surface  = cardSurface(useCardStyle(), booking.serviceColor) // @eligi:card-variant-surface
   const isNoShow = booking.status === 'NO_SHOW'
   const seals    = buildSeals(booking)
   const stack    = seals.length > MAX_STACK ? seals.slice(0, MAX_STACK) : seals
@@ -192,16 +191,17 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
       style={{
         position: 'relative', width: '100%', height: '100%', boxSizing: 'border-box', overflow: 'hidden',
         borderRadius: tier === 'micro' ? Math.min(radius, 6) : radius,
-        background: pastelOf(booking.serviceColor),
-        border: `1px solid ${borderOf(booking.serviceColor)}`,
+        background: surface.background, // @eligi:card-variant-bg
+        border: surface.border,
         color: ink.primary, fontFamily: typography.fontFamily,
         opacity: isNoShow ? 0.6 : 1,
         display: 'flex', flexDirection: 'column',
         justifyContent: tier === 'full' || tier === 'mid' ? 'flex-start' : 'center',
         padding: tier === 'full' ? `7px ${10 + (sealTier === 'mid' ? cornerPad : 0)}px 6px 10px` : tier === 'mid' ? `5px ${8 + cornerPad}px 4px 10px` : `0 ${8 + cornerPad}px 0 9px`,
+        paddingLeft: (tier === 'full' || tier === 'mid' ? 10 : 9) + surface.padLeft, // @eligi:card-variant-pad
         gap: tier === 'full' ? 2 : 1,
         cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none',
-        boxShadow: isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)',
+        boxShadow: [surface.inset, isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)'].filter(Boolean).join(', '), // @eligi:card-variant-shadow
         transform: isDragging ? 'scale(1.04)' : undefined,
         transition: isDragging ? 'none' : 'box-shadow 0.15s ease, transform 0.12s ease',
       }}

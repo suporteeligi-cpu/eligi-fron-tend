@@ -14,10 +14,15 @@ const CHANGE_EVENT = 'eligi-card-style-changed'
 let cached: AgendaCardStyle = 'clean' // @eligi:card-c-style-default
 let hydrated = false
 
-// @eligi:card-c-style-read - dez/2026: Classico e Suave sairam, o card da agenda
-// e a direcao C (base pastel). A chave fica para as variacoes da C que vem depois.
+// @eligi:card-style-variants-read - dez/2026: Padrao ('clean'), Intenso e Faixa.
+// Valor antigo ('classic') ou desconhecido cai no Padrao.
 function readStorage(): AgendaCardStyle {
-  return 'clean'
+  try {
+    const v = window.localStorage.getItem(STORAGE_KEY)
+    return v === 'intense' || v === 'strip' ? v : 'clean'
+  } catch {
+    return 'clean'
+  }
 }
 
 function getSnapshot(): AgendaCardStyle {

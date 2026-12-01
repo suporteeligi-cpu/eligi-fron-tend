@@ -14,9 +14,8 @@ import { ChevronLeft, Smartphone } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { setCardStyle, useCardStyle } from '@/hooks/useCardStyle'
 import {
-  AgendaCardStyle, inkFor, inkForPastel, pastelOf, stripOf,
+  AgendaCardStyle, inkForPastel, cardSurface, // @eligi:aparencia-imports-variant
 } from '@/features/agenda/utils/contrast'
-import { colorToGradient } from '@/features/agenda/constants/serviceColors'
 import { typography } from '@/shared/theme'
 
 const SAMPLE = [
@@ -25,9 +24,11 @@ const SAMPLE = [
   { time: '13:15–14:45', name: 'Mariana R.',     svc: 'Fibra de vidro',     color: '#22c55e' },
 ]
 
-// @eligi:aparencia-card-c - dez/2026: um estilo so (direcao C) ate as variacoes chegarem
+// @eligi:aparencia-variantes - dez/2026: Padrao + as duas variacoes escolhidas pelo Eli
 const OPTIONS: Array<{ value: AgendaCardStyle; label: string; description: string }> = [
-  { value: 'clean', label: 'Padrão', description: 'Tons claros da cor do serviço, com pago, clube e avisos escritos no cartão.' },
+  { value: 'clean',   label: 'Padrão',  description: 'Tom claro da cor do serviço. O equilíbrio entre cor e leitura.' },
+  { value: 'intense', label: 'Intenso', description: 'Tom forte da cor do serviço. Dá para reconhecer o serviço de longe.' },
+  { value: 'strip',   label: 'Faixa',   description: 'Cartão branco com uma faixa na cor do serviço. A agenda fica mais limpa.' },
 ]
 
 const INK = '#111114'
@@ -61,21 +62,22 @@ const CSS = `
 @media (min-width:1024px){ .cfp-toast{ bottom:24px; left:calc(50% + var(--sidebar-width, 0px) / 2); } }
 `
 
-function MiniCard({ time, name, svc, color, clean }: {
-  time: string; name: string; svc: string; color: string; clean: boolean
+function MiniCard({ time, name, svc, color, variant }: {
+  time: string; name: string; svc: string; color: string; variant: AgendaCardStyle
 }) {
-  const ink   = clean ? inkForPastel() : inkFor(color)
-  const strip = clean ? stripOf(color) : null
+  // @eligi:aparencia-mini-variant - mesma superficie do card da agenda (cardSurface)
+  const ink = inkForPastel()
+  const s   = cardSurface(variant, color)
   return (
     <div style={{
       borderRadius: 8,
-      padding: '5px 9px 6px',
-      background: clean ? pastelOf(color) : colorToGradient(color),
-      border: strip && /^#[0-9a-fA-F]{6}$/.test(strip) ? `1px solid ${strip}59` : '1px solid rgba(0,0,0,0.05)', // @eligi:aparencia-mini-c
-      boxShadow: clean ? '0 1px 2px rgba(0,0,0,0.05)' : '0 2px 6px rgba(0,0,0,0.10)',
+      padding: `5px 9px 6px ${9 + s.padLeft}px`,
+      background: s.background,
+      border: s.border,
+      boxShadow: [s.inset, '0 1px 2px rgba(0,0,0,0.05)'].filter(Boolean).join(', '),
       display: 'flex', flexDirection: 'column', gap: 1, overflow: 'hidden',
     }}>
-      <span style={{ fontSize: 10, fontWeight: 600, color: strip ?? ink.secondary, fontVariantNumeric: 'tabular-nums', lineHeight: 1.25 }}>
+      <span style={{ fontSize: 10, fontWeight: 600, color: ink.secondary, fontVariantNumeric: 'tabular-nums', lineHeight: 1.25 }}>
         {time}
       </span>
       <span style={{ fontSize: 12.5, fontWeight: 700, color: ink.primary, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -128,7 +130,7 @@ export default function AparenciaConfigPage() {
                 </span>
               </span>
               <span className="cfp-sample" aria-hidden>
-                {SAMPLE.map(s => <MiniCard key={s.name} {...s} clean={opt.value === 'clean'} />)}
+                {SAMPLE.map(s => <MiniCard key={s.name} {...s} variant={opt.value} />)}{/* @eligi:aparencia-mini-use */}
               </span>
             </button>
           )

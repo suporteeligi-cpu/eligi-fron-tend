@@ -193,7 +193,7 @@ export default function ConfiguracoesPage() {
   const summaryOf = (key: Card['key']): Summary | undefined => {
     if (key === 'avisosapp') return { summary: '12 avisos · lembretes, caixa e relacionamento', tone: 'neutral' }
     if (key === 'dezembro') return xhSum ?? undefined // @eligi:cfg-hub-xh-summary
-    if (key === 'aparencia') return { summary: cardStyle === 'clean' ? 'Suave · tons claros' : 'Clássico · cores cheias' /* @eligi:hub-aparencia-suave */, tone: 'neutral' }
+    if (key === 'aparencia') return { summary: cardStyle === 'intense' ? 'Intenso · cor forte' : cardStyle === 'strip' ? 'Faixa · cartão branco' : 'Padrão · tom claro' /* @eligi:hub-aparencia-variantes */, tone: 'neutral' }
     return ov?.modules[key]
   }
 
