@@ -37,6 +37,9 @@ const INK3  = brand.surfaceLight.ink3
 const SOFT  = '#f0f0f3'
 const LINE  = 'rgba(17,17,20,0.14)'
 const OUT   = '#c4c4cc'
+// @eligi:calp-mark-tones - marca de dia especial (so quem passa dayMark)
+const MARK_TINT  = { info: 'rgba(37,99,235,0.12)', warning: 'rgba(245,158,11,0.18)' } as const
+const MARK_SOLID = { info: brand.functional.info,  warning: brand.functional.warning } as const
 
 const MAX_WEEKS = 12
 const SWIPE_PX  = 45
@@ -76,12 +79,13 @@ interface Props {
   monthValue?:   string                        // (month) 'YYYY-MM'
   onSelectMonth?: (m: string) => void          // (month) commit — clica = aplica e fecha
   maxMonth?:     string                        // (month) 'YYYY-MM' — bloqueia meses depois deste
+  dayMark?:      (dayKey: string) => { tone: 'info' | 'warning'; label: string } | null // @eligi:calp-mark-prop (dia) marca feriado/data
 }
 
 export default function CalendarPicker({
   date, onSelect, onClose, isMobile, maxDate, minDate, showWeekJump = true,
   mode = 'day', rangeStart = null, rangeEnd = null, onApplyRange,
-  monthValue, onSelectMonth, maxMonth,
+  monthValue, onSelectMonth, maxMonth, dayMark, // @eligi:calp-mark-arg
 }: Props) {
   const isRange = mode === 'range'
   const isMonth = mode === 'month'
@@ -429,7 +433,8 @@ export default function CalendarPicker({
         const isOtherMonth = day.month() !== viewMonth.month()
         const disabled     = isDisabled(day)
         const isWknd       = day.day() === 0 || day.day() === 6
-        const aria         = `${WEEKDAYS_LONG[day.day()]}, ${day.date()} de ${MONTHS_PT[day.month()].toLowerCase()}`
+        const mark         = !isRange && dayMark && !isOtherMonth ? dayMark(key) : null // @eligi:calp-mark-day
+        const aria         = `${WEEKDAYS_LONG[day.day()]}, ${day.date()} de ${MONTHS_PT[day.month()].toLowerCase()}${mark ? `, ${mark.label}` : ''}`
 
         let bandRadius: string | null = null
         let selected = false
@@ -462,6 +467,9 @@ export default function CalendarPicker({
             {bandRadius !== null && (
               <div style={{ position: 'absolute', left: 0, right: 0, top: 4, bottom: 4, background: SOFT, borderRadius: bandRadius, zIndex: 0 }} />
             )}
+            {mark && ( /* @eligi:calp-mark-tint */
+              <div aria-hidden style={{ position: 'absolute', width: 40, height: 40, borderRadius: 12, background: selected ? 'transparent' : MARK_TINT[mark.tone], zIndex: 0 }} />
+            )}
             <button
               className={cls}
               disabled={disabled}
@@ -472,11 +480,35 @@ export default function CalendarPicker({
             >
               {day.date()}
             </button>
+            {mark && selected && ( /* @eligi:calp-mark-sel */
+              <div aria-hidden style={{ position: 'absolute', bottom: 6, width: 16, height: 3, borderRadius: 2, background: MARK_SOLID[mark.tone], zIndex: 2, pointerEvents: 'none' }} />
+            )}
           </div>
         )
       })}
     </div>
   )
+
+  // @eligi:calp-mark-legend - datas marcadas do mes (so quando a tela passa dayMark)
+  const markLegend = (dayMark && !isRange) ? (() => {
+    const items: { d: number; label: string; tone: 'info' | 'warning' }[] = []
+    for (let d = 1; d <= viewMonth.daysInMonth(); d++) {
+      const m = dayMark(viewMonth.date(d).format('YYYY-MM-DD'))
+      if (m) items.push({ d, label: m.label, tone: m.tone })
+    }
+    if (!items.length) return null
+    return (
+      <div style={{ marginTop: 8, paddingTop: 10, borderTop: `1px solid ${brand.surfaceLight.border}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {items.map(it => (
+          <div key={it.d} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: INK2 }}>
+            <span aria-hidden style={{ width: 9, height: 9, borderRadius: 3, flexShrink: 0, background: MARK_TINT[it.tone], border: `1px solid ${MARK_SOLID[it.tone]}` }} />
+            <span style={{ fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums' }}>{it.d}</span>
+            <span style={{ color: INK2 }}>{it.label}</span>
+          </div>
+        ))}
+      </div>
+    )
+  })() : null
 
   const summary = extras ? (
     <div style={{ padding: '2px 0 10px', borderBottom: `1px solid ${brand.surfaceLight.border}`, marginBottom: 4 }}>
@@ -566,6 +598,7 @@ export default function CalendarPicker({
           <div style={{ paddingTop: extras ? 4 : 0 }}>{monthHeader}</div>
           {weekdayHeader}
           {monthGrid}
+          {markLegend}{/* @eligi:calp-mark-render */}
           {weeksStepper}
           {rangeShortcutsRow}
         </div>

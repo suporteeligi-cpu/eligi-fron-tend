@@ -12,6 +12,7 @@ import AgendaMobileList  from './AgendaMobileList'
 import SideCheckoutPanel from '@/features/booking/components/SideCheckoutPanel'
 import BookingViewPanel  from '@/features/booking/components/BookingViewPanel'
 import BlockModal        from './BlockModal'
+import SpecialDayBanner  from './shared/SpecialDayBanner' // @eligi:sdb-import
 import { getApiError }   from '../utils/api-error' // @eligi:bd-await-board-import
 
 import { useAgendaStore }  from '../hooks/useAgendaStore'
@@ -272,6 +273,8 @@ export default function AgendaBoard({ professionals, businessId, externalDate, o
           onBlockClick={() => openBlockModal()}
           professionals={professionals}
         />
+
+        <SpecialDayBanner date={dateStr} />{/* @eligi:sdb-render */}
 
         <div style={{ flex:1, minHeight:0, display:'flex', flexDirection:'column' }}>
           {mode === 'desktop' && (

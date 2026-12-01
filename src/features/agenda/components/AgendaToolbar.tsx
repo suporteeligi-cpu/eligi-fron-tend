@@ -19,6 +19,7 @@ import { useAgendaStore } from '../hooks/useAgendaStore'
 import { useDeviceMode }  from '../hooks/useDeviceMode'
 import { AgendaProfessional } from '../types'
 import CalendarPicker from '@/shared/components/CalendarPicker'
+import { agendaDayMark } from '../utils/holidays' // @eligi:tb-daymark-import
 
 dayjs.locale('pt-br')
 
@@ -277,6 +278,7 @@ export default function AgendaToolbar({ onBlockClick, professionals }: Props) {
           isMobile={isMobile}
           onSelect={d => setSelectedDate(d.toDate())}
           onClose={() => setShowCal(false)}
+          dayMark={agendaDayMark} /* @eligi:tb-daymark-prop */
         />
       )}
 
