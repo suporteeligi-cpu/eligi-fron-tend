@@ -346,6 +346,7 @@ export default function AgendaBoard({ professionals, businessId, externalDate, o
           initialProfId={blockInitProf}
           onClose={() => setBlockModal(false)}
           onCreated={handleBlockCreated}
+          bookings={bookings} /* @eligi:bg-board-bookings */
         />
       )}
 

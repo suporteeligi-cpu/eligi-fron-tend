@@ -25,7 +25,7 @@ import { useBookingActions } from '../hooks/useBookingActions'
 import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildSlots, computeGridRange } from '../utils/time'
-import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings } from '../utils/layout'
+import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-grid-import
 import {
   SLOT_STEP, MIN_CARD_H_DESKTOP, MIN_DUR, COLLAPSED_COL_W,
   DRAG_THRESHOLD_PX, DEFAULT_START_HOUR_DESKTOP, DEFAULT_END_HOUR_DESKTOP,
@@ -497,7 +497,7 @@ export default function AgendaGrid({
       )}
       {editBlock && (
         <BlockEditModal
-          block={editBlock} professionals={professionals}
+          block={editBlock} professionals={professionals} bookings={bookings} /* @eligi:bg-grid-em */
           onClose={() => setEditBlock(null)}
           onDeleted={async id => { await onDeleteBlock?.(id); setEditBlock(null) }} /* @eligi:bd-await-grid-call */
           onUpdated={u  => { onUpdateBlock?.(u);  setEditBlock(null) }}
@@ -583,7 +583,7 @@ export default function AgendaGrid({
           {professionals.map(p => {
             const profBookings = unique.filter(b => b.professionalId === p.id)
             const profBlocks   = blocks.filter(bl => bl.professionalId === p.id)
-            const layout       = computeOverlapLayout(profBookings)
+            const layout       = computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]) // @eligi:bg-grid-layout
             const profHours    = p.workingHours ?? workingHours
             const offHours     = computeOffHoursOverlay({ workingHours: profHours, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
             const isColTarget  = isMovingReal && hoverProfId === p.id && hoverProfId !== drag?.fromProfId
@@ -705,14 +705,21 @@ export default function AgendaGrid({
                 {profBlocks.map(bl => {
                   const sMin = toMinutes(bl.startTime)
                   const eMin = toMinutes(bl.endTime)
-                  if (sMin < START_MIN || sMin >= END_HOUR * 60) return null
-                  const top    = (sMin - START_MIN) * PX_PER_MIN
-                  const height = Math.max((eMin - sMin) * PX_PER_MIN - 2, MIN_CARD_H_DESKTOP)
+                  // @eligi:bg-grid-clip - recorta na janela visivel em vez de sumir
+                  const clip = clipToWindow(sMin, eMin, START_MIN, END_HOUR * 60)
+                  if (!clip) return null
+                  const top    = (clip.start - START_MIN) * PX_PER_MIN
+                  const height = Math.max((clip.end - clip.start) * PX_PER_MIN - 2, MIN_CARD_H_DESKTOP)
+                  const lane   = blockLane(layout, bl, 3)
+                  const isLunch = bl.kind === 'LUNCH'
                   return (
                     <div
                       key={bl.id}
-                      style={{ position:'absolute', top, left:3, right:3, height, zIndex: Z.block, cursor:'pointer' }}
+                      role={isLunch ? undefined : 'button'} tabIndex={isLunch ? undefined : 0} /* @eligi:bg-grid-a11y */
+                      aria-label={isLunch ? undefined : `Editar bloqueio ${bl.startTime} às ${bl.endTime}`}
+                      style={{ position:'absolute', top, left: lane.left, width: lane.width, height, zIndex: Z.block, cursor:'pointer' }}
                       onClick={e => { e.stopPropagation(); setEditBlock(bl) }}
+                      onKeyDown={e => { if (!isLunch && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setEditBlock(bl) } }}
                     >
                       <BlockCard block={bl} totalHeight={height} />
                     </div>

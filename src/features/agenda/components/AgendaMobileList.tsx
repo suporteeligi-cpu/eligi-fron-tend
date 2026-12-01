@@ -23,7 +23,7 @@ import { useBookingActions } from '../hooks/useBookingActions'
 import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildHalfSlots, computeGridRange } from '../utils/time'
-import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings } from '../utils/layout'
+import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-mob-import
 import {
   SLOT_STEP, MIN_CARD_H_MOBILE, MIN_DUR,
   TOUCH_CANCEL_PX, TAP_MOVE_MAX, LONG_PRESS_MS, VIBRATE_DRAG_MS, VIBRATE_RESIZE_MS,
@@ -289,7 +289,7 @@ export default function AgendaMobileList({
   // ─── Dados do prof ativo ───────────────────────────────────────────────────
   const profBookings = useMemo(() => unique.filter(b => b.professionalId === activeProfId), [unique, activeProfId])
   const profBlocks   = useMemo(() => blocks.filter(bl => bl.professionalId === activeProfId), [blocks, activeProfId])
-  const layout       = useMemo(() => computeOverlapLayout(profBookings), [profBookings])
+  const layout       = useMemo(() => computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]), [profBookings, profBlocks]) // @eligi:bg-mob-layout
   const offHours     = useMemo(() => {
     const ph = professionals.find(p => p.id === activeProfId)?.workingHours ?? workingHours
     return computeOffHoursOverlay({ workingHours: ph, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
@@ -581,7 +581,7 @@ export default function AgendaMobileList({
 
       {editBlock && (
         <BlockEditModal
-          block={editBlock} professionals={professionals}
+          block={editBlock} professionals={professionals} bookings={bookings} /* @eligi:bg-mob-em */
           onClose={() => setEditBlock(null)}
           onDeleted={async id => { await onDeleteBlock(id); setEditBlock(null) }} /* @eligi:bd-await-mobile-call */
           onUpdated={u  => { onUpdateBlock(u);  setEditBlock(null) }}
@@ -697,15 +697,22 @@ export default function AgendaMobileList({
             {profBlocks.map(bl => {
               const sMin = toMinutes(bl.startTime)
               const eMin = toMinutes(bl.endTime)
-              if (sMin < START_MIN || sMin >= END_HOUR * 60) return null
-              const top    = (sMin - START_MIN) * PX_PER_MIN
-              const height = Math.max((eMin - sMin) * PX_PER_MIN - 2, MIN_CARD_H_MOBILE)
+              // @eligi:bg-mob-clip - recorta na janela visivel em vez de sumir
+              const clip = clipToWindow(sMin, eMin, START_MIN, END_HOUR * 60)
+              if (!clip) return null
+              const top    = (clip.start - START_MIN) * PX_PER_MIN
+              const height = Math.max((clip.end - clip.start) * PX_PER_MIN - 2, MIN_CARD_H_MOBILE)
+              const lane   = blockLane(layout, bl, 4)
+              const isLunch = bl.kind === 'LUNCH'
               return (
                 <div key={bl.id} style={{
-                  position:'absolute', top, left:4, right:4, height,
+                  position:'absolute', top, left: lane.left, width: lane.width, height,
                   zIndex: Z.block, cursor:'pointer',
                 }}
+                  role={isLunch ? undefined : 'button'} tabIndex={isLunch ? undefined : 0} /* @eligi:bg-mob-a11y */
+                  aria-label={isLunch ? undefined : `Editar bloqueio ${bl.startTime} às ${bl.endTime}`}
                   onClick={e => { e.stopPropagation(); setEditBlock(bl) }}
+                  onKeyDown={e => { if (!isLunch && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setEditBlock(bl) } }}
                 >
                   <BlockCard block={bl} totalHeight={height} />
                 </div>

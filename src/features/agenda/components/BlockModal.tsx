@@ -3,16 +3,18 @@
 
 import { useState } from 'react'
 import { Ban } from 'lucide-react'
-import { AgendaProfessional } from '../types'
+import { AgendaBooking, AgendaProfessional } from '../types'
+import { brand } from '@/shared/brand.generated' // @eligi:bg-bm-import
 import { colors, typography, radius, shadows, transitions } from '@/shared/theme'
 import MobileSheet from '@/app/components/ui/MobileSheet'
 import api from '@/shared/lib/apiClient'
 import dayjs from 'dayjs'
-import { blockStartOptions, blockEndOptions, nextBlockEnd } from '../utils/blockTime' // @eligi:bt-import-bm
+import { blockStartOptions, blockEndOptions, nextBlockEnd, blockConflicts } from '../utils/blockTime' // @eligi:bt-import-bm @eligi:bg-bm-fn
 import { useBlockPermission } from '../hooks/useBlockPermission'
 
 interface Props {
   professionals:  AgendaProfessional[]
+  bookings?:      AgendaBooking[] // @eligi:bg-bm-prop
   selectedDate:   Date
   initialTime?:   string
   initialProfId?: string
@@ -23,7 +25,7 @@ interface Props {
 // @eligi:bt-helpers - horarios no passo da grade (utils/blockTime.ts)
 const defaultEnd = nextBlockEnd
 
-export default function BlockModal({ professionals, selectedDate, initialTime, initialProfId, onClose, onCreated }: Props) {
+export default function BlockModal({ professionals, bookings, selectedDate, initialTime, initialProfId, onClose, onCreated }: Props) { // @eligi:bg-bm-sig
   // @eligi:bp-bm-state - so oferece quem o usuario pode bloquear
   const { canFor } = useBlockPermission()
   const allowedProfs = professionals.filter(p => canFor(p.id))
@@ -39,6 +41,7 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
   const dateLabel = dayjs(selectedDate).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
   const startOptions = blockStartOptions(startTime) // @eligi:bt-opts-bm
   const endOptions   = blockEndOptions(startTime, endTime)
+  const conflicts    = blockConflicts(bookings ?? [], profId, startTime, endTime) // @eligi:bg-bm-calc
 
   async function handleSave() {
     if (!profId) { setError(allowedProfs.length ? 'Selecione um profissional' : 'Você só pode bloquear a sua própria agenda'); return } // @eligi:bp-bm-save
@@ -122,6 +125,14 @@ export default function BlockModal({ professionals, selectedDate, initialTime, i
         </div>
       </div>
 
+      {conflicts.length > 0 && ( /* @eligi:bg-bm-warn */
+        <div role="status" style={{ marginBottom:14, padding:'9px 12px', borderRadius:radius.sm, background:'rgba(245,158,11,0.08)', border:`1px solid ${brand.functional.warning}`, color:brand.functionalLegacy.amberInk, fontSize:typography.scale.sm, lineHeight:1.45 }}>
+          {conflicts.length === 1
+            ? `${conflicts[0].clientName} já está marcado nesse horário.`
+            : `${conflicts.length} clientes já estão marcados nesse horário.`}{' '}
+          O bloqueio não cancela esses agendamentos.
+        </div>
+      )}
       {/* Motivo */}
       <div>
         <span className="bm-lbl">Motivo (opcional)</span>

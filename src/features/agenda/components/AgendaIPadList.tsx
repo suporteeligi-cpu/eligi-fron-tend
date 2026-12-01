@@ -26,7 +26,7 @@ import { useBookingActions } from '../hooks/useBookingActions'
 import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildSlots, computeGridRange } from '../utils/time'
-import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings } from '../utils/layout'
+import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-ipad-import
 import {
   SLOT_STEP, MIN_CARD_H_DESKTOP, MIN_DUR, COLLAPSED_COL_W,
   TOUCH_CANCEL_PX, TAP_MOVE_MAX, LONG_PRESS_MS, VIBRATE_DRAG_MS, VIBRATE_RESIZE_MS,
@@ -500,7 +500,7 @@ export default function AgendaIPadList({
       )}
       {editBlock && (
         <BlockEditModal
-          block={editBlock} professionals={professionals}
+          block={editBlock} professionals={professionals} bookings={bookings} /* @eligi:bg-ipad-em */
           onClose={() => setEditBlock(null)}
           onDeleted={async id => { await onDeleteBlock?.(id); setEditBlock(null) }} /* @eligi:bd-await-ipad-call */
           onUpdated={u  => { onUpdateBlock?.(u);  setEditBlock(null) }}
@@ -627,7 +627,7 @@ export default function AgendaIPadList({
           {professionals.map(p => {
             const profBookings = unique.filter(b => b.professionalId === p.id)
             const profBlocks   = blocks.filter(bl => bl.professionalId === p.id)
-            const layout       = computeOverlapLayout(profBookings)
+            const layout       = computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]) // @eligi:bg-ipad-layout
             const profHours    = p.workingHours ?? workingHours
             const offHours     = computeOffHoursOverlay({ workingHours: profHours, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
 
@@ -693,15 +693,22 @@ export default function AgendaIPadList({
                 {profBlocks.map(bl => {
                   const sMin = toMinutes(bl.startTime)
                   const eMin = toMinutes(bl.endTime)
-                  if (sMin < START_MIN || sMin >= END_HOUR * 60) return null
-                  const top    = (sMin - START_MIN) * PX_PER_MIN
-                  const height = Math.max((eMin - sMin) * PX_PER_MIN - 2, MIN_CARD_H_DESKTOP)
+                  // @eligi:bg-ipad-clip - recorta na janela visivel em vez de sumir
+                  const clip = clipToWindow(sMin, eMin, START_MIN, END_HOUR * 60)
+                  if (!clip) return null
+                  const top    = (clip.start - START_MIN) * PX_PER_MIN
+                  const height = Math.max((clip.end - clip.start) * PX_PER_MIN - 2, MIN_CARD_H_DESKTOP)
+                  const lane   = blockLane(layout, bl, 3)
+                  const isLunch = bl.kind === 'LUNCH'
                   return (
                     <div key={bl.id} style={{
-                      position:'absolute', top, left:3, right:3, height,
+                      position:'absolute', top, left: lane.left, width: lane.width, height,
                       zIndex: Z.block, cursor:'pointer',
                     }}
+                      role={isLunch ? undefined : 'button'} tabIndex={isLunch ? undefined : 0} /* @eligi:bg-ipad-a11y */
+                      aria-label={isLunch ? undefined : `Editar bloqueio ${bl.startTime} às ${bl.endTime}`}
                       onClick={e => { e.stopPropagation(); setEditBlock(bl) }}
+                      onKeyDown={e => { if (!isLunch && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setEditBlock(bl) } }}
                     >
                       <BlockCard block={bl} totalHeight={height} />
                     </div>

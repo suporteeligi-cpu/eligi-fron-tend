@@ -3,19 +3,21 @@
 
 import { useState } from 'react'
 import { Ban, Trash2, AlertTriangle } from 'lucide-react'
-import { AgendaBlock, AgendaProfessional } from '../types'
+import { AgendaBlock, AgendaBooking, AgendaProfessional } from '../types'
+import { brand } from '@/shared/brand.generated' // @eligi:bg-em-import
 import { colors, typography, radius, shadows, transitions } from '@/shared/theme'
 import MobileSheet from '@/app/components/ui/MobileSheet'
 import { createPortal } from 'react-dom'
 import api from '@/shared/lib/apiClient'
 import dayjs from 'dayjs'
-import { blockStartOptions, blockEndOptions, nextBlockEnd } from '../utils/blockTime' // @eligi:bt-import-em
+import { blockStartOptions, blockEndOptions, nextBlockEnd, blockConflicts } from '../utils/blockTime' // @eligi:bt-import-em @eligi:bg-em-fn
 import { useBlockPermission } from '../hooks/useBlockPermission'
 import { getApiError } from '../utils/api-error'
 
 interface Props {
   block:         AgendaBlock
   professionals: AgendaProfessional[]
+  bookings?:     AgendaBooking[] // @eligi:bg-em-prop
   onClose:       () => void
   onDeleted:     (id: string) => Promise<void> | void // @eligi:bd-await-type
   onUpdated:     (block: AgendaBlock) => void
@@ -46,7 +48,7 @@ function ConfirmDelete({ onConfirm, onCancel, deleting }: { onConfirm:()=>void; 
   )
 }
 
-export default function BlockEditModal({ block, professionals, onClose, onDeleted, onUpdated }: Props) {
+export default function BlockEditModal({ block, professionals, bookings, onClose, onDeleted, onUpdated }: Props) { // @eligi:bg-em-sig
   const [startTime,  setStartTime]  = useState(block.startTime)
   const [endTime,    setEndTime]    = useState(block.endTime)
   const [profId,     setProfId]     = useState(block.professionalId)
@@ -63,6 +65,7 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
   const allowedProfs = professionals.filter(p => p.id === block.professionalId || canFor(p.id))
   const startOptions = blockStartOptions(startTime)
   const endOptions   = blockEndOptions(startTime, endTime)
+  const conflicts    = blockConflicts(bookings ?? [], profId, startTime, endTime) // @eligi:bg-em-calc
   const dateLabel = dayjs(block.date).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
 
   async function handleSave() {
@@ -152,6 +155,14 @@ export default function BlockEditModal({ block, professionals, onClose, onDelete
           </div>
         </div>
 
+        {conflicts.length > 0 && ( /* @eligi:bg-em-warn */
+          <div role="status" style={{ marginBottom:14, padding:'9px 12px', borderRadius:radius.sm, background:'rgba(245,158,11,0.08)', border:`1px solid ${brand.functional.warning}`, color:brand.functionalLegacy.amberInk, fontSize:typography.scale.sm, lineHeight:1.45 }}>
+            {conflicts.length === 1
+              ? `${conflicts[0].clientName} já está marcado nesse horário.`
+              : `${conflicts.length} clientes já estão marcados nesse horário.`}{' '}
+            O bloqueio não cancela esses agendamentos.
+          </div>
+        )}
         <div>
           <span className="bem-lbl">Motivo (opcional)</span>
           <textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex: Almoço, reunião, folga..." rows={3}

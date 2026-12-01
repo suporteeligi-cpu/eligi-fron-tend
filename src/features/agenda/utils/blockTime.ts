@@ -4,6 +4,7 @@
 // abria o select mostrando 00:00 (valor fora da lista) e o salvo nao batia com a tela.
 import { SLOT_STEP } from '../constants'
 import { toMinutes, minutesToTime } from './time'
+import type { AgendaBooking } from '../types' // @eligi:bg-btime-import
 
 const DAY_END_MIN = 24 * 60
 
@@ -35,4 +36,14 @@ export function blockEndOptions(start: string, current: string): string[] {
 /** Fim sugerido: +60 min, sem passar de 24:00. */
 export function nextBlockEnd(start: string): string {
   return minutesToTime(Math.min(toMinutes(start) + 60, DAY_END_MIN))
+}
+
+// @eligi:bg-conflicts - clientes marcados dentro do bloqueio (so aviso; a agenda aceita sobrepor)
+export function blockConflicts(bookings: AgendaBooking[], professionalId: string, start: string, end: string): AgendaBooking[] {
+  const s = toMinutes(start)
+  const e = toMinutes(end)
+  return bookings.filter(b =>
+    b.professionalId === professionalId &&
+    b.status !== 'CANCELED' &&
+    toMinutes(b.start) < e && toMinutes(b.end) > s)
 }

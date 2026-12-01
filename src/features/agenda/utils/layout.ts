@@ -3,15 +3,51 @@
 import { AgendaBooking } from '../types'
 import { toMinutes } from './time'
 
+// @eligi:bg-layout-helpers - bloqueio na grade (dez/2026)
+/** Prefixo dos bloqueios dentro do mapa de colunas (nao colide com id de booking). */
+export const BLOCK_LAYOUT_PREFIX = 'blk:'
+
+type LaneBlock = { id: string; startTime: string; endTime: string; kind?: 'BLOCK' | 'LUNCH' }
+
+/** Bloqueios comuns entram na divisao de largura; almoco continua faixa inteira. */
+export function blockLayoutItems(blocks: LaneBlock[]): { id: string; start: string; end: string }[] {
+  return blocks
+    .filter(b => b.kind !== 'LUNCH')
+    .map(b => ({ id: BLOCK_LAYOUT_PREFIX + b.id, start: b.startTime, end: b.endTime }))
+}
+
+/** Recorta [inicio, fim) na janela visivel. null = nada visivel. */
+export function clipToWindow(startMin: number, endMin: number, winStart: number, winEnd: number): { start: number; end: number } | null {
+  const start = Math.max(startMin, winStart)
+  const end   = Math.min(endMin, winEnd)
+  return end > start ? { start, end } : null
+}
+
+/** Mesma conta de left/width dos cards de agendamento. */
+export function laneOf(col: number, totalCols: number, pad: number): { left: string; width: string } {
+  const frac = 1 / totalCols
+  return {
+    left:  `calc(${col * frac * 100}% + ${pad}px)`,
+    width: `calc(${frac * 100}% - ${col === totalCols - 1 ? pad * 2 : pad}px)`,
+  }
+}
+
+export function blockLane(layout: Map<string, { col: number; totalCols: number }>, block: LaneBlock, pad: number): { left: string; width: string } {
+  if (block.kind === 'LUNCH') return { left: `${pad}px`, width: `calc(100% - ${pad * 2}px)` }
+  const { col, totalCols } = layout.get(BLOCK_LAYOUT_PREFIX + block.id) ?? { col: 0, totalCols: 1 }
+  return laneOf(col, totalCols, pad)
+}
+
 /**
  * Calcula posicionamento horizontal de bookings sobrepostos.
  * Retorna {col, totalCols} para cada booking.id — divide em N colunas
  * o mais "denso" grupo de sobreposições.
  */
-export function computeOverlapLayout(bookings: AgendaBooking[]): Map<string, { col: number; totalCols: number }> {
+// @eligi:bg-layout-generic - aceita agendamentos e bloqueios (qualquer item com id/start/end)
+export function computeOverlapLayout<T extends { id: string; start: string; end: string }>(bookings: T[]): Map<string, { col: number; totalCols: number }> {
   const result = new Map<string, { col: number; totalCols: number }>()
   const sorted = [...bookings].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
-  const groups: AgendaBooking[][] = []
+  const groups: T[][] = [] // @eligi:bg-layout-groups
 
   for (const b of sorted) {
     let placed = false
