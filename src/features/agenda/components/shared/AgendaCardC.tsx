@@ -4,9 +4,11 @@
 // para os 3 layouts. Fundo tingido da cor do servico, borda na mesma cor.
 // @eligi:card-c-v3 - selos na variacao V3 "moedinha no canto" (01/12/2026):
 //   CHEIO  >= 64px : etiqueta = moedinha colorida com icone + texto escuro, ate 3 + "+N"
-//   MEDIO  40-63px : moedinhas sobrepostas no canto, ate 3 + "+N"
-//   CURTO  22-39px : uma moedinha (a de maior prioridade)
-//   MICRO  <  22px : uma moedinha pequena
+//   MEDIO  40-63px : moedinhas sobrepostas no canto
+//   CURTO  22-39px : moedinhas sobrepostas, menores
+//   MICRO  <  22px : moedinhas sobrepostas, pequenas
+// @eligi:card-c-v31 - regra do empilhado (01/12/2026): ate 3 selos aparecem
+// TODOS, levemente sobrepostos, como os selos antigos; "+N" so acima de 3.
 // Card dividindo a coluna (narrow) desce um nivel nos selos e tira o horario
 // antes do nome. Prioridade: alerta > pago > clube > online > resto.
 // Nada se perde: aria-label e title listam todos os selos; o clique abre o detalhe.
@@ -22,7 +24,7 @@ import { AgendaBooking } from '../../types'
 
 export type CardVariant = 'desktop' | 'mobile'
 
-type SealTone = 'alert' | 'paid' | 'club' | 'online' | 'pref' | 'neutral'
+type SealTone = 'alert' | 'paid' | 'club' | 'online' | 'pref' | 'bday' | 'bdayWeek' | 'neutral'
 interface Seal { key: string; label: string; tone: SealTone; icon: LucideIcon }
 
 const H_FULL  = 64
@@ -32,6 +34,9 @@ const H_SHORT = 22
 // Online em azul a pedido do Eli (01/12/2026). O token de canal (brand.channel.online)
 // e roxo e segue nos Relatorios; se unificar, troque so esta linha.
 const ONLINE_BLUE = brand.functional.info
+// @eligi:card-c-bday - aniversario em rosa de festa (pedido do Eli, 01/12/2026; o ambar
+// era de alerta e nao combinava com bolo). Cor com funcao unica: aniversario do cliente.
+const BDAY_PINK = '#db2777'
 
 const COIN_BG: Record<SealTone, string> = {
   alert:   brand.functional.warning,
@@ -39,20 +44,23 @@ const COIN_BG: Record<SealTone, string> = {
   club:    brand.core.graphite,
   online:  ONLINE_BLUE,
   pref:    brand.core.redAction,
+  bday:    BDAY_PINK,
+  bdayWeek: brand.core.white,
   neutral: '#8a8a93',
 }
 const COIN_INK: Record<SealTone, string> = {
   alert: brand.core.graphite, paid: brand.core.white, club: brand.core.white,
-  online: brand.core.white, pref: brand.core.white, neutral: brand.core.white,
+  online: brand.core.white, pref: brand.core.white, bday: brand.core.white,
+  bdayWeek: BDAY_PINK, neutral: brand.core.white,
 }
-// Tons que entram no canto quando falta espaco (o resto vai para o "+N").
-const CORNER_TONES: readonly SealTone[] = ['alert', 'paid', 'club', 'online']
+// Ate este numero de selos, todos aparecem; acima, os primeiros + "+N".
+const MAX_STACK = 3
 
 /** Selos do agendamento em ordem de prioridade. */
 export function buildSeals(b: AgendaBooking): Seal[] {
   const out: Seal[] = []
   if (b.clubPastDue)            out.push({ key: 'club-due', label: 'Clube vencido',    tone: 'alert',   icon: AlertTriangle })
-  if (b.birthdayInDays === 0)   out.push({ key: 'bday',     label: 'Aniversário hoje', tone: 'alert',   icon: Cake })
+  if (b.birthdayInDays === 0)   out.push({ key: 'bday',     label: 'Aniversário hoje', tone: 'bday',    icon: Cake })
   if (b.membershipExpired)      out.push({ key: 'renew',    label: 'Renovar plano',    tone: 'alert',   icon: RefreshCw })
   if (b.isPaid)                 out.push({ key: 'paid',     label: 'Pago',             tone: 'paid',    icon: DollarSign })
   if (b.hasClub)                out.push({ key: 'club',     label: 'Clube',            tone: 'club',    icon: Globe })
@@ -63,7 +71,7 @@ export function buildSeals(b: AgendaBooking): Seal[] {
   if (b.seriesId)               out.push({ key: 'series',   label: 'Recorrente',       tone: 'neutral', icon: Repeat })
   if (b.hasNote)                out.push({ key: 'note',     label: 'Nota da equipe',   tone: 'neutral', icon: StickyNote })
   if (b.birthdayInDays !== null && b.birthdayInDays !== undefined && b.birthdayInDays > 0)
-                                out.push({ key: 'bday-week', label: 'Aniversário na semana', tone: 'neutral', icon: Cake })
+                                out.push({ key: 'bday-week', label: 'Aniversário na semana', tone: 'bdayWeek', icon: Cake })
   return out
 }
 
@@ -84,7 +92,9 @@ function Coin({ seal, size, ring = false, index = 0, overlap = false }: {
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
       boxSizing: 'border-box', position: 'relative', zIndex: 10 - index,
       marginLeft: overlap && index > 0 ? -Math.round(size * 0.28) : 0,
-      border: ring ? `${size >= 14 ? 1.5 : 1}px solid ${brand.core.white}` : undefined,
+      border: seal.tone === 'bdayWeek'
+        ? `${size >= 14 ? 1.5 : 1}px solid ${BDAY_PINK}`
+        : ring ? `${size >= 14 ? 1.5 : 1}px solid ${brand.core.white}` : undefined,
       boxShadow: ring ? '0 1px 3px rgba(0,0,0,0.25)' : undefined,
     }}>
       <Icon size={iconSize} color={COIN_INK[seal.tone]} strokeWidth={2.8}
@@ -122,8 +132,8 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   const ink      = inkForPastel()
   const isNoShow = booking.status === 'NO_SHOW'
   const seals    = buildSeals(booking)
-  const corner   = seals.filter(s => CORNER_TONES.includes(s.tone))
-  const top      = corner[0] ?? seals[0] ?? null
+  const stack    = seals.length > MAX_STACK ? seals.slice(0, MAX_STACK) : seals
+  const hidden   = seals.length - stack.length
 
   // Nivel pela altura; card dividindo a coluna desce um nivel so nos selos.
   const tier: 'full' | 'mid' | 'short' | 'micro' =
@@ -155,26 +165,22 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
     </span>
   ) : null
 
-  // Canto: moedinhas sobrepostas (medio) ou uma so (curto/micro).
+  // Canto: moedinhas sobrepostas em qualquer tamanho menor que o cheio.
   let cornerNode: React.ReactNode = null
   let cornerPad = 0
-  if (sealTier === 'mid' && corner.length > 0) {
-    const shown = corner.slice(0, 3)
+  if (sealTier !== 'full' && stack.length > 0) {
+    const size = sealTier === 'mid' ? 16 : sealTier === 'short' ? 14 : Math.min(12, Math.max(9, height - 6))
+    const step = size - Math.round(size * 0.28)
     cornerNode = (
-      <span aria-hidden style={{ position: 'absolute', top: 6, right: 7, display: 'inline-flex', alignItems: 'center', zIndex: 3 }}>
-        {shown.map((s, i) => <Coin key={s.key} seal={s} size={16} ring overlap index={i} />)}
-        <More n={seals.length - shown.length} color={ink.secondary} />
+      <span aria-hidden style={{
+        position: 'absolute', right: sealTier === 'micro' ? 3 : 6, zIndex: 3, display: 'inline-flex', alignItems: 'center',
+        ...(sealTier === 'mid' ? { top: 6 } : { top: '50%', transform: 'translateY(-50%)' }),
+      }}>
+        {stack.map((s, i) => <Coin key={s.key} seal={s} size={size} ring={size >= 12} overlap index={i} />)}
+        <More n={hidden} color={ink.secondary} />
       </span>
     )
-    cornerPad = 16 + Math.max(0, shown.length - 1) * 12 + (seals.length > shown.length ? 16 : 0)
-  } else if ((sealTier === 'short' || sealTier === 'micro') && top) {
-    const size = sealTier === 'micro' ? Math.min(12, Math.max(9, height - 6)) : 14
-    cornerNode = (
-      <span aria-hidden style={{ position: 'absolute', top: '50%', right: sealTier === 'micro' ? 3 : 6, transform: 'translateY(-50%)', display: 'inline-flex', zIndex: 3 }}>
-        <Coin seal={top} size={size} ring={sealTier !== 'micro'} />
-      </span>
-    )
-    cornerPad = size + 2
+    cornerPad = size + (stack.length - 1) * step + (hidden > 0 ? 16 : 0) + 2
   }
 
   return (
