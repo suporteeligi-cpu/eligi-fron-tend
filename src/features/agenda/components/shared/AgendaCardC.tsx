@@ -1,16 +1,20 @@
 'use client'
 // src/features/agenda/components/shared/AgendaCardC.tsx
 // @eligi:card-c - card da agenda na direcao C (aprovada em 30/11/2026), unico
-// para os 3 layouts. Fundo tingido da cor do servico, borda na mesma cor e
-// selos como etiquetas de texto que se adaptam ao tamanho (direcao S1):
-//   CHEIO  >= 64px : etiquetas de texto, ate 3 + "+N"
-//   MEDIO  40-63px : pontos coloridos no canto, ate 3 + "+N"
-//   CURTO  22-39px : uma linha, 1 ponto (o de maior prioridade)
-//   MICRO  <  22px : o selo vira a borda direita colorida (3px)
+// para os 3 layouts. Fundo tingido da cor do servico, borda na mesma cor.
+// @eligi:card-c-v3 - selos na variacao V3 "moedinha no canto" (01/12/2026):
+//   CHEIO  >= 64px : etiqueta = moedinha colorida com icone + texto escuro, ate 3 + "+N"
+//   MEDIO  40-63px : moedinhas sobrepostas no canto, ate 3 + "+N"
+//   CURTO  22-39px : uma moedinha (a de maior prioridade)
+//   MICRO  <  22px : uma moedinha pequena
 // Card dividindo a coluna (narrow) desce um nivel nos selos e tira o horario
-// antes do nome. Prioridade: alerta > pago > clube > resto (resto so no "+N").
+// antes do nome. Prioridade: alerta > pago > clube > online > resto.
 // Nada se perde: aria-label e title listam todos os selos; o clique abre o detalhe.
-// Cores so de tokens (brand.generated); o texto do card e sempre escuro sobre o pastel.
+import {
+  AlertTriangle, Cake, RefreshCw, DollarSign, Globe, Rocket, Heart,
+  ShoppingBag, Star, Repeat, StickyNote,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { pastelOf, stripOf, inkForPastel } from '../../utils/contrast'
 import { typography } from '@/shared/theme'
 import { brand } from '@/shared/brand.generated'
@@ -18,35 +22,48 @@ import { AgendaBooking } from '../../types'
 
 export type CardVariant = 'desktop' | 'mobile'
 
-type SealTone = 'alert' | 'paid' | 'club' | 'neutral'
-interface Seal { key: string; label: string; tone: SealTone }
+type SealTone = 'alert' | 'paid' | 'club' | 'online' | 'pref' | 'neutral'
+interface Seal { key: string; label: string; tone: SealTone; icon: LucideIcon }
 
 const H_FULL  = 64
 const H_MID   = 40
 const H_SHORT = 22
 
-const TONE_DOT: Record<Exclude<SealTone, 'neutral'>, string> = {
-  alert: brand.functional.warning,
-  paid:  brand.successScale.base,
-  club:  brand.core.graphite,
+// Online em azul a pedido do Eli (01/12/2026). O token de canal (brand.channel.online)
+// e roxo e segue nos Relatorios; se unificar, troque so esta linha.
+const ONLINE_BLUE = brand.functional.info
+
+const COIN_BG: Record<SealTone, string> = {
+  alert:   brand.functional.warning,
+  paid:    brand.successScale.base,
+  club:    brand.core.graphite,
+  online:  ONLINE_BLUE,
+  pref:    brand.core.redAction,
+  neutral: '#8a8a93',
 }
+const COIN_INK: Record<SealTone, string> = {
+  alert: brand.core.graphite, paid: brand.core.white, club: brand.core.white,
+  online: brand.core.white, pref: brand.core.white, neutral: brand.core.white,
+}
+// Tons que entram no canto quando falta espaco (o resto vai para o "+N").
+const CORNER_TONES: readonly SealTone[] = ['alert', 'paid', 'club', 'online']
 
 /** Selos do agendamento em ordem de prioridade. */
 export function buildSeals(b: AgendaBooking): Seal[] {
   const out: Seal[] = []
-  if (b.clubPastDue)              out.push({ key: 'club-due', label: 'Clube vencido',       tone: 'alert' })
-  if (b.birthdayInDays === 0)     out.push({ key: 'bday',     label: 'Aniversário hoje',    tone: 'alert' })
-  if (b.membershipExpired)        out.push({ key: 'renew',    label: 'Renovar plano',       tone: 'alert' })
-  if (b.isPaid)                   out.push({ key: 'paid',     label: 'Pago',                tone: 'paid' })
-  if (b.hasClub)                  out.push({ key: 'club',     label: 'Clube',               tone: 'club' })
-  if (b.fromOnline)               out.push({ key: 'online',   label: 'Online',              tone: 'neutral' })
-  if (b.professionalPreference)   out.push({ key: 'pref',     label: 'Preferência',         tone: 'neutral' })
-  if (b.hasProducts)              out.push({ key: 'prod',     label: 'Leva produto',        tone: 'neutral' })
-  if (b.hasPlanIntent)            out.push({ key: 'plan',     label: 'Quer plano',          tone: 'neutral' })
-  if (b.seriesId)                 out.push({ key: 'series',   label: 'Recorrente',          tone: 'neutral' })
-  if (b.hasNote)                  out.push({ key: 'note',     label: 'Nota da equipe',      tone: 'neutral' })
+  if (b.clubPastDue)            out.push({ key: 'club-due', label: 'Clube vencido',    tone: 'alert',   icon: AlertTriangle })
+  if (b.birthdayInDays === 0)   out.push({ key: 'bday',     label: 'Aniversário hoje', tone: 'alert',   icon: Cake })
+  if (b.membershipExpired)      out.push({ key: 'renew',    label: 'Renovar plano',    tone: 'alert',   icon: RefreshCw })
+  if (b.isPaid)                 out.push({ key: 'paid',     label: 'Pago',             tone: 'paid',    icon: DollarSign })
+  if (b.hasClub)                out.push({ key: 'club',     label: 'Clube',            tone: 'club',    icon: Globe })
+  if (b.fromOnline)             out.push({ key: 'online',   label: 'Online',           tone: 'online',  icon: Rocket })
+  if (b.professionalPreference) out.push({ key: 'pref',     label: 'Preferência',      tone: 'pref',    icon: Heart })
+  if (b.hasProducts)            out.push({ key: 'prod',     label: 'Leva produto',     tone: 'neutral', icon: ShoppingBag })
+  if (b.hasPlanIntent)          out.push({ key: 'plan',     label: 'Quer plano',       tone: 'neutral', icon: Star })
+  if (b.seriesId)               out.push({ key: 'series',   label: 'Recorrente',       tone: 'neutral', icon: Repeat })
+  if (b.hasNote)                out.push({ key: 'note',     label: 'Nota da equipe',   tone: 'neutral', icon: StickyNote })
   if (b.birthdayInDays !== null && b.birthdayInDays !== undefined && b.birthdayInDays > 0)
-                                  out.push({ key: 'bday-week', label: 'Aniversário na semana', tone: 'neutral' })
+                                out.push({ key: 'bday-week', label: 'Aniversário na semana', tone: 'neutral', icon: Cake })
   return out
 }
 
@@ -55,25 +72,44 @@ function borderOf(serviceColor?: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(strip) ? `${strip}59` : 'rgba(17,17,20,0.10)'
 }
 
-function Tag({ seal }: { seal: Seal }) {
-  const base: React.CSSProperties = {
-    height: 17, padding: '0 6px', borderRadius: 5, display: 'inline-flex', alignItems: 'center',
-    fontSize: 10, fontWeight: 700, letterSpacing: '0.02em', textTransform: 'uppercase',
-    whiteSpace: 'nowrap', flexShrink: 0, boxSizing: 'border-box',
-  }
-  if (seal.tone === 'paid') return <span style={{ ...base, background: brand.successScale.base, color: brand.core.white }}>{seal.label}</span>
-  if (seal.tone === 'club') return <span style={{ ...base, background: brand.core.graphite, color: brand.core.white }}>{seal.label}</span>
-  if (seal.tone === 'alert') return <span style={{ ...base, background: 'rgba(245,158,11,0.14)', border: `1px solid ${brand.functional.warning}`, color: brand.functionalLegacy.amberInk }}>{seal.label}</span>
-  return <span style={{ ...base, border: '1px solid rgba(17,17,20,0.20)', color: brand.surfaceLight.ink2 }}>{seal.label}</span>
+/** Moedinha colorida com o icone do selo. `ring` = borda branca (quando fica sobre o card). */
+function Coin({ seal, size, ring = false, index = 0, overlap = false }: {
+  seal: Seal; size: number; ring?: boolean; index?: number; overlap?: boolean
+}) {
+  const Icon = seal.icon
+  const iconSize = Math.max(6, Math.round(size * 0.6))
+  return (
+    <span aria-hidden style={{
+      width: size, height: size, borderRadius: '50%', background: COIN_BG[seal.tone],
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      boxSizing: 'border-box', position: 'relative', zIndex: 10 - index,
+      marginLeft: overlap && index > 0 ? -Math.round(size * 0.28) : 0,
+      border: ring ? `${size >= 14 ? 1.5 : 1}px solid ${brand.core.white}` : undefined,
+      boxShadow: ring ? '0 1px 3px rgba(0,0,0,0.25)' : undefined,
+    }}>
+      <Icon size={iconSize} color={COIN_INK[seal.tone]} strokeWidth={2.8}
+        fill={seal.tone === 'pref' ? COIN_INK[seal.tone] : 'none'} />
+    </span>
+  )
 }
 
-function Dot({ tone, size = 8 }: { tone: Exclude<SealTone, 'neutral'>; size?: number }) {
-  return <span aria-hidden style={{ width: size, height: size, borderRadius: '50%', background: TONE_DOT[tone], flexShrink: 0, display: 'inline-block' }} />
+/** Etiqueta do card cheio: moedinha + texto escuro numa pilula branca. */
+function Tag({ seal }: { seal: Seal }) {
+  return (
+    <span style={{
+      height: 20, padding: '0 8px 0 2px', borderRadius: 999, background: brand.core.white,
+      border: '1px solid rgba(17,17,20,0.10)', color: brand.core.graphite,
+      fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0,
+      display: 'inline-flex', alignItems: 'center', gap: 5, boxSizing: 'border-box',
+    }}>
+      <Coin seal={seal} size={16} />{seal.label}
+    </span>
+  )
 }
 
 function More({ n, color }: { n: number; color: string }) {
   if (n <= 0) return null
-  return <span style={{ fontSize: 10, fontWeight: 700, color, flexShrink: 0 }}>+{n}</span>
+  return <span style={{ fontSize: 10, fontWeight: 700, color, flexShrink: 0, marginLeft: 3 }}>+{n}</span>
 }
 
 export default function AgendaCardC({ booking, height, narrow = false, variant, isDragging = false }: {
@@ -86,7 +122,8 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   const ink      = inkForPastel()
   const isNoShow = booking.status === 'NO_SHOW'
   const seals    = buildSeals(booking)
-  const strong   = seals.filter((s): s is Seal & { tone: Exclude<SealTone, 'neutral'> } => s.tone !== 'neutral')
+  const corner   = seals.filter(s => CORNER_TONES.includes(s.tone))
+  const top      = corner[0] ?? seals[0] ?? null
 
   // Nivel pela altura; card dividindo a coluna desce um nivel so nos selos.
   const tier: 'full' | 'mid' | 'short' | 'micro' =
@@ -99,7 +136,6 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   const range   = `${booking.start}–${booking.end}`
   const allText = seals.map(s => s.label).join(', ')
   const aria    = `Agendamento ${booking.clientName}, ${booking.start} às ${booking.end}${booking.serviceName ? `, ${booking.serviceName}` : ''}${isNoShow ? ', não compareceu' : ''}${allText ? `. ${allText}` : ''}`
-  const microEdge = sealTier === 'micro' && strong[0] ? TONE_DOT[strong[0].tone] : null
 
   const timeStyle: React.CSSProperties = {
     fontFamily: typography.fontFamilyMono, fontSize: tier === 'micro' ? 9 : 10.5, fontWeight: 500,
@@ -119,13 +155,27 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
     </span>
   ) : null
 
-  const dotsCorner = (sealTier === 'mid' || sealTier === 'short') && strong.length > 0 ? (
-    <span aria-hidden style={{ position: 'absolute', top: sealTier === 'mid' ? 7 : '50%', right: 8, transform: sealTier === 'mid' ? undefined : 'translateY(-50%)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-      {(sealTier === 'mid' ? strong.slice(0, 3) : strong.slice(0, 1)).map(s => <Dot key={s.key} tone={s.tone} />)}
-      {sealTier === 'mid' && <More n={seals.length - Math.min(strong.length, 3)} color={ink.secondary} />}
-    </span>
-  ) : null
-  const cornerPad = dotsCorner ? (sealTier === 'mid' ? 46 : 18) : 0
+  // Canto: moedinhas sobrepostas (medio) ou uma so (curto/micro).
+  let cornerNode: React.ReactNode = null
+  let cornerPad = 0
+  if (sealTier === 'mid' && corner.length > 0) {
+    const shown = corner.slice(0, 3)
+    cornerNode = (
+      <span aria-hidden style={{ position: 'absolute', top: 6, right: 7, display: 'inline-flex', alignItems: 'center', zIndex: 3 }}>
+        {shown.map((s, i) => <Coin key={s.key} seal={s} size={16} ring overlap index={i} />)}
+        <More n={seals.length - shown.length} color={ink.secondary} />
+      </span>
+    )
+    cornerPad = 16 + Math.max(0, shown.length - 1) * 12 + (seals.length > shown.length ? 16 : 0)
+  } else if ((sealTier === 'short' || sealTier === 'micro') && top) {
+    const size = sealTier === 'micro' ? Math.min(12, Math.max(9, height - 6)) : 14
+    cornerNode = (
+      <span aria-hidden style={{ position: 'absolute', top: '50%', right: sealTier === 'micro' ? 3 : 6, transform: 'translateY(-50%)', display: 'inline-flex', zIndex: 3 }}>
+        <Coin seal={top} size={size} ring={sealTier !== 'micro'} />
+      </span>
+    )
+    cornerPad = size + 2
+  }
 
   return (
     <div
@@ -142,7 +192,7 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
         opacity: isNoShow ? 0.6 : 1,
         display: 'flex', flexDirection: 'column',
         justifyContent: tier === 'full' || tier === 'mid' ? 'flex-start' : 'center',
-        padding: tier === 'full' ? '7px 10px 6px' : tier === 'mid' ? `5px ${8 + cornerPad}px 4px 10px` : `0 ${8 + cornerPad}px 0 9px`,
+        padding: tier === 'full' ? `7px ${10 + (sealTier === 'mid' ? cornerPad : 0)}px 6px 10px` : tier === 'mid' ? `5px ${8 + cornerPad}px 4px 10px` : `0 ${8 + cornerPad}px 0 9px`,
         gap: tier === 'full' ? 2 : 1,
         cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none',
         boxShadow: isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)',
@@ -155,10 +205,7 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
         .eligi-card-c:active{ transform:scale(0.99) }
       `}</style>
 
-      {microEdge && (
-        <span aria-hidden style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 3, background: microEdge }} />
-      )}
-      {dotsCorner}
+      {cornerNode}
 
       {tier === 'full' && (
         <>
