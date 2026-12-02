@@ -12,12 +12,34 @@
      dorme, notificacao) nao pode custar as 6 respostas ja dadas.
    - Componentes auxiliares vivem no escopo do modulo com memo. Declarados
      dentro do render, remontariam a cada tecla digitada na tela 7.
+
+   @eligi:raiox-c-visual (dez/2026) — direcao C "Spa calmo": coluna central,
+   bege, pontos de progresso, icone por pergunta, escolhido em verde com
+   relevo, botao grafite e o resultado num medidor. So o visual mudou: as
+   regras, o envio e o rastreio sao os mesmos.
 ========================================= */
 'use client'
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Check, Minus, Plus } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BellRing,
+  CalendarClock,
+  CalendarDays,
+  CalendarX,
+  Check,
+  Minus,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Store,
+  User,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { PasswordChecklist } from '../components/auth/PasswordChecklist'
 import { firstPasswordError } from '@/lib/passwordRules'
 import {
@@ -52,6 +74,21 @@ import styles from './Quiz.module.css'
 
 const STORAGE_KEY = 'eligi:raiox:answers:v1'
 const ATTR_KEY = 'eligi:raiox:attribution:v1'
+
+/** Icone do topo de cada pergunta. */
+const STEP_ICON: Record<StepId, LucideIcon | null> = {
+  segment: Store,
+  team: Users,
+  volume: CalendarDays,
+  ticket: Wallet,
+  tool: CalendarClock,
+  noshows: CalendarX,
+  result: null,
+  form: Sparkles,
+}
+
+/** Comprimento do arco do medidor (meia volta de raio 120). */
+const GAUGE_LENGTH = Math.PI * 120
 
 const LOADING_MESSAGES = [
   'Montando sua agenda…',
@@ -129,6 +166,8 @@ const Headline = memo(function Headline({ text }: { text: string }) {
 
 interface OptionCardProps {
   label: string
+  /** Linha de apoio abaixo do rotulo (so nas opcoes largas). */
+  hint?: string
   selected: boolean
   wide?: boolean
   onSelect: () => void
@@ -137,6 +176,7 @@ interface OptionCardProps {
 
 const OptionCard = memo(function OptionCard({
   label,
+  hint,
   selected,
   wide,
   onSelect,
@@ -156,7 +196,10 @@ const OptionCard = memo(function OptionCard({
         .join(' ')}
     >
       <span className={styles.optionIcon}>{children}</span>
-      <span className={styles.optionLabel}>{label}</span>
+      <span className={styles.optionText}>
+        <span className={styles.optionLabel}>{label}</span>
+        {hint ? <span className={styles.optionHint}>{hint}</span> : null}
+      </span>
       {selected ? (
         <span className={styles.optionCheck} aria-hidden="true">
           <Check size={12} strokeWidth={3} />
@@ -225,6 +268,47 @@ const CountUp = memo(function CountUp({
   }, [to, durationMs])
 
   return <>{formatBRL(shown)}</>
+})
+
+/** Medidor do resultado: a parte do faturamento que vai embora em faltas.
+    share fora de [0, 1] (faturamento zero ou falta maior que o faturamento)
+    nao desenha o trecho vermelho e nao mostra a porcentagem. */
+const Gauge = memo(function Gauge({ share, children }: { share: number | null; children: React.ReactNode }) {
+  const filled = share === null ? 0 : Math.max(8, GAUGE_LENGTH * share)
+  return (
+    <div className={styles.gauge}>
+      <svg
+        className={styles.gaugeSvg}
+        viewBox="0 0 300 168"
+        role="img"
+        aria-label={
+          share === null
+            ? 'Perda em faltas'
+            : String(Math.round(share * 1000) / 10).replace('.', ',') + '% do faturamento perdido em faltas'
+        }
+      >
+        <path className={styles.gaugeTrack} d="M30 150 A120 120 0 0 1 270 150" />
+        {share !== null ? (
+          <path
+            className={styles.gaugeFill}
+            d="M30 150 A120 120 0 0 1 270 150"
+            style={{ strokeDasharray: String(filled) + ' 400' }}
+          />
+        ) : null}
+      </svg>
+      <div className={styles.gaugeCenter}>{children}</div>
+    </div>
+  )
+})
+
+const StepIcon = memo(function StepIcon({ step }: { step: StepId }) {
+  const Icon = STEP_ICON[step]
+  if (!Icon) return null
+  return (
+    <span className={styles.stepIcon} aria-hidden="true">
+      <Icon size={28} strokeWidth={1.6} />
+    </span>
+  )
 })
 
 /* ─────────────────────────────────────────────────────────
@@ -316,6 +400,7 @@ export default function QuizFlow() {
   /* ── Derivados ── */
   const revenue = estimatedRevenue(answers.weeklyAppointments, answers.avgTicket)
   const loss = estimatedLoss(answers.weeklyNoShows, answers.avgTicket)
+  const lossShare = revenue > 0 && loss <= revenue ? loss / revenue : null
   // @eligi:raiox-more-state — "Outro tipo" abre a lista dos outros 16 segmentos;
   // ela fica aberta enquanto o segmento escolhido estiver nela.
   const [showMore, setShowMore] = useState(false)
@@ -505,6 +590,9 @@ export default function QuizFlow() {
         ? 'Abrir meu Eligi'
         : 'Continuar'
 
+  const currentQuestion = questionNumber(step)
+  const dots = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => i + 1)
+
   const progressPct =
     step === 'result'
       ? (6.5 / TOTAL_QUESTIONS) * 100
@@ -515,35 +603,43 @@ export default function QuizFlow() {
   return (
     <div className={styles.shell}>
       <header className={styles.top}>
-        <span className={styles.wordmark}>
-          eligi<i>.</i>
-        </span>
         {index > 0 && !submitting ? (
-          <button type="button" className={styles.back} onClick={goBack}>
-            <ArrowLeft size={14} /> voltar
+          <button type="button" className={styles.back} onClick={goBack} aria-label="Voltar">
+            <ArrowLeft size={20} strokeWidth={2} />
           </button>
-        ) : null}
-      </header>
-
-      <div className={styles.progress} role="progressbar" aria-valuenow={Math.round(progressPct)} aria-valuemin={0} aria-valuemax={100}>
-        <span className={styles.progressBar} style={{ width: String(progressPct) + '%' }} />
-      </div>
-
-      <p className={styles.stepLabel}>
-        {step === 'result' ? (
-          <em>Resultado</em>
         ) : (
-          <>
-            <em>{String(questionNumber(step)).padStart(2, '0')}</em> / 07
-          </>
+          <span className={styles.wordmark}>eligi</span>
         )}
-      </p>
+        <div
+          className={styles.dots}
+          role="progressbar"
+          aria-label="Progresso do Raio-X"
+          aria-valuenow={Math.round(progressPct)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          {dots.map((n) => (
+            <span
+              key={n}
+              className={[
+                styles.dot,
+                n <= currentQuestion ? styles.dotDone : '',
+                n === currentQuestion ? styles.dotNow : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          ))}
+        </div>
+        <span className={styles.topSpacer} aria-hidden="true" />
+      </header>
 
       <main className={styles.main}>
         {/* ── 1. SEGMENTO ── */}
         {step === 'segment' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Qual é o seu negócio?" />
               <p className={styles.sub}>Uma pergunta por vez. Sem digitar nada até o fim.</p>
             </div>
@@ -560,7 +656,7 @@ export default function QuizFlow() {
                     selected={isOther ? otherSelected : answers.segment === option.value}
                     onSelect={() => (isOther ? setShowMore(true) : selectSegment(option.value))}
                   >
-                    <Icon size={26} strokeWidth={1.6} />
+                    <Icon size={22} strokeWidth={1.6} />
                   </OptionCard>
                 )
               })}
@@ -600,27 +696,29 @@ export default function QuizFlow() {
         {step === 'team' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Você atende sozinho ou tem equipe?" />
+              <p className={styles.sub}>Assim a gente monta a agenda certa pra você.</p>
             </div>
-            <div>
-              <div className={styles.grid}>
-                <OptionCard
-                  label="Só eu"
-                  wide
-                  selected={answers.hasTeam === false}
-                  onSelect={() => selectTeam(false)}
-                >
-                  <span className={styles.optionGlyph}>1</span>
-                </OptionCard>
-                <OptionCard
-                  label="Tenho equipe"
-                  wide
-                  selected={answers.hasTeam === true}
-                  onSelect={() => selectTeam(true)}
-                >
-                  <span className={styles.optionGlyph}>2+</span>
-                </OptionCard>
-              </div>
+            <div className={styles.stack}>
+              <OptionCard
+                label="Só eu"
+                hint="Uma agenda, só a sua"
+                wide
+                selected={answers.hasTeam === false}
+                onSelect={() => selectTeam(false)}
+              >
+                <User size={22} strokeWidth={1.6} />
+              </OptionCard>
+              <OptionCard
+                label="Tenho equipe"
+                hint="Uma agenda por pessoa"
+                wide
+                selected={answers.hasTeam === true}
+                onSelect={() => selectTeam(true)}
+              >
+                <Users size={22} strokeWidth={1.6} />
+              </OptionCard>
 
               <div
                 className={[styles.stepper, answers.hasTeam ? styles.stepperOpen : '']
@@ -637,9 +735,12 @@ export default function QuizFlow() {
                     }))
                   }
                 >
-                  <Minus size={22} />
+                  <Minus size={20} />
                 </button>
-                <strong>{answers.teamSize}</strong>
+                <span className={styles.stepperValue}>
+                  <strong>{answers.teamSize}</strong>
+                  <small>pessoas, contando você</small>
+                </span>
                 <button
                   type="button"
                   aria-label="Aumentar equipe"
@@ -650,9 +751,8 @@ export default function QuizFlow() {
                     }))
                   }
                 >
-                  <Plus size={22} />
+                  <Plus size={20} />
                 </button>
-                <small>pessoas, contando você</small>
               </div>
             </div>
           </section>
@@ -662,10 +762,11 @@ export default function QuizFlow() {
         {step === 'volume' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Quantos atendimentos por semana?" />
               <p className={styles.sub}>Chute de cabeça. A gente ajusta depois.</p>
             </div>
-            <div>
+            <div className={styles.numberBox}>
               <p className={styles.bigNumber}>{answers.weeklyAppointments}</p>
               <Slider
                 min={APPOINTMENTS.min}
@@ -690,9 +791,10 @@ export default function QuizFlow() {
         {step === 'ticket' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Quanto custa um atendimento, em média?" />
             </div>
-            <div>
+            <div className={styles.numberBox}>
               <p className={styles.bigNumber}>
                 <small>R$</small>
                 {answers.avgTicket}
@@ -722,6 +824,7 @@ export default function QuizFlow() {
         {step === 'tool' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Como você agenda hoje?" />
             </div>
             <div className={styles.grid}>
@@ -734,7 +837,7 @@ export default function QuizFlow() {
                     selected={answers.currentTool === option.value}
                     onSelect={() => selectTool(option.value)}
                   >
-                    <Icon size={26} strokeWidth={1.6} />
+                    <Icon size={22} strokeWidth={1.6} />
                   </OptionCard>
                 )
               })}
@@ -746,9 +849,10 @@ export default function QuizFlow() {
         {step === 'noshows' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Quantas faltas ou desmarcações de última hora por semana?" />
             </div>
-            <div>
+            <div className={styles.numberBox}>
               <p className={styles.bigNumber}>{answers.weeklyNoShows}</p>
               <Slider
                 min={NO_SHOWS.min}
@@ -773,21 +877,43 @@ export default function QuizFlow() {
         {step === 'result' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <span className={styles.eyebrow}>Seu Raio-X</span>
               <Headline text="Você está deixando na mesa" />
             </div>
-            <div>
-              <p className={styles.loss}>
-                <CountUp to={loss} />
-                <small>por mês, só em faltas</small>
-              </p>
+            <div className={styles.resultBox}>
+              <Gauge share={lossShare}>
+                <span className={styles.loss}>
+                  <CountUp to={loss} />
+                </span>
+                <span className={styles.lossNote}>por mês, só em faltas</span>
+              </Gauge>
               <p className={styles.year}>
-                Em 12 meses: <strong>{formatBRL(loss * 12)}</strong>
+                {lossShare !== null ? (
+                  <>
+                    São <strong>{String(Math.round(lossShare * 1000) / 10).replace('.', ',')}% do que você fatura</strong>.{' '}
+                  </>
+                ) : null}
+                Em 12 meses, <strong>{formatBRL(loss * 12)}</strong>.
               </p>
               {answers.currentTool === 'booksy' ? (
                 <p className={styles.booksy}>
                   E ainda divide a tela com seus concorrentes.
                 </p>
               ) : null}
+              <ul className={styles.benefits}>
+                <li>
+                  <span className={styles.benefitIcon} aria-hidden="true">
+                    <BellRing size={18} strokeWidth={1.7} />
+                  </span>
+                  <span>Lembrete antes de cada horário</span>
+                </li>
+                <li>
+                  <span className={styles.benefitIcon} aria-hidden="true">
+                    <RefreshCw size={18} strokeWidth={1.7} />
+                  </span>
+                  <span>O cliente remarca sozinho pelo link</span>
+                </li>
+              </ul>
             </div>
           </section>
         ) : null}
@@ -796,6 +922,7 @@ export default function QuizFlow() {
         {step === 'form' ? (
           <section className={styles.screen}>
             <div className={styles.left}>
+              <StepIcon step={step} />
               <Headline text="Seu Eligi está pronto. Só falta seu nome." />
               <p className={styles.sub}>
                 Agenda, serviços e link de agendamento já montados pro seu segmento.
@@ -930,15 +1057,14 @@ export default function QuizFlow() {
       <footer className={styles.foot}>
         <button
           type="button"
-          className={[styles.cta, step === 'result' ? styles.ctaRed : '']
-            .filter(Boolean)
-            .join(' ')}
+          className={styles.cta}
           disabled={!canAdvance || submitting}
           onClick={handlePrimary}
         >
           {primaryLabel}
           <ArrowRight size={18} strokeWidth={2.4} />
         </button>
+        {step === 'result' ? <p className={styles.footNote}>7 dias grátis · sem cartão</p> : null}
       </footer>
 
       {submitting ? (
