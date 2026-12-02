@@ -26,7 +26,8 @@ type Item = {
   default: Txt
   custom: Txt | null
 }
-type Data = { businessName: string; toggles: { birthday: boolean; lapsed: boolean }; items: Item[] }
+// @eligi:club-lembrete-ftipo - clubReminder e hasClub vem do back novo (opcionais: back antigo nao manda)
+type Data = { businessName: string; toggles: { birthday: boolean; lapsed: boolean; clubReminder?: boolean }; hasClub?: boolean; items: Item[] }
 type Load = { state: 'loading' } | { state: 'error'; forbidden: boolean } | { state: 'ok'; d: Data }
 type Preview = { title: string; body: string } | { error: { code: string; message: string } }
 
@@ -84,6 +85,8 @@ const CSS = `
 .cna-pick small{ display:block; font-size:12px; color:${INK_3}; margin-top:1px; }
 .cna-tag{ display:inline-block; margin-left:6px; font-size:11px; font-weight:600; padding:1px 7px; border-radius:99px; background:#f0f0f3; color:${INK_2}; vertical-align:1px; }
 .cna-tag.draft{ background:#fffbeb; color:#b45309; }
+.cna-fixo{ cursor:default; } /* @eligi:club-lembrete-fcss */
+.cna-note{ margin:2px 2px 0; font-size:12px; line-height:1.4; color:${INK_3}; }
 .cna-sw{ position:relative; flex-shrink:0; width:52px; height:44px; border:0; background:transparent; padding:0; }
 .cna-sw i{ position:absolute; left:2px; top:8px; width:48px; height:28px; border-radius:99px; background:#d6d6dc; transition:background .18s ease; }
 .cna-sw i::after{ content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(17,17,20,.25); transition:transform .18s cubic-bezier(.34,1.56,.64,1); }
@@ -267,6 +270,18 @@ export default function AvisosAppPage() {
       .catch((e) => { console.error('[avisos-app] ligar', e); apply(!on); setToast({ kind: 'err', text: errMsg(e) }) })
   }
 
+  // @eligi:club-lembrete-ftoggle - lembrete de vencimento do EligiClub (nao tem texto editavel)
+  const toggleClub = () => {
+    if (!d || d.toggles.clubReminder === undefined) return
+    const on = !d.toggles.clubReminder
+    const apply = (v: boolean) =>
+      setLoad((l) => (l.state === 'ok' ? { state: 'ok', d: { ...l.d, toggles: { ...l.d.toggles, clubReminder: v } } } : l))
+    apply(on)
+    api.patch('/client-notices/toggles', { clubReminder: on })
+      .then(() => setToast({ kind: 'ok', text: `Lembrete do clube: ${on ? 'ligado' : 'desligado'}` }))
+      .catch((e) => { console.error('[avisos-app] lembrete do clube', e); apply(!on); setToast({ kind: 'err', text: errMsg(e) }) })
+  }
+
   const pick = (key: string) => { setSel(key); setOpen(true) }
 
   return (
@@ -317,6 +332,26 @@ export default function AvisosAppPage() {
                 </div>
               </section>
             ))}
+            {/* @eligi:club-lembrete-flinha */}
+            {d.hasClub && d.toggles.clubReminder !== undefined && (
+              <section className="cna-sec" aria-label="EligiClub · você pode desligar">
+                <div className="cna-cap">EligiClub · você pode desligar</div>
+                <div className="cna-card">
+                  <div className="cna-row">
+                    <div className="cna-pick cna-fixo">
+                      <b>Lembrete de vencimento</b>
+                      <small>Véspera às 18h e no dia às 9h, só plano manual</small>
+                    </div>
+                    <Switch on={d.toggles.clubReminder} label="Lembrete de vencimento do EligiClub" onClick={toggleClub} />
+                  </div>
+                </div>
+                <p className="cna-note">
+                  {d.toggles.clubReminder
+                    ? 'Pagamento confirmado, cartão recusado e o Cobrar continuam saindo.'
+                    : 'Desligado: o membro não recebe o lembrete. Pagamento confirmado, cartão recusado e o Cobrar continuam saindo.'}
+                </p>
+              </section>
+            )}
           </nav>
 
           <section className="cna-ed" aria-label={`Editar ${item.label}`}>
