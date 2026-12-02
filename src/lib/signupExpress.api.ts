@@ -42,7 +42,8 @@ export interface SignupExpressPayload {
 export interface SignupExpressResponse {
   ok: boolean
   accessToken: string
-  slug: string
+  /** null quando o cadastro parou no meio (vai pro /onboarding). @eligi:raiox-slug-null */
+  slug: string | null
   estimatedMonthlyLoss: number
   redirectPath: string
 }

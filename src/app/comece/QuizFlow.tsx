@@ -24,6 +24,8 @@ import {
   APPOINTMENTS,
   NO_SHOWS,
   SEGMENT_OPTIONS,
+  MAIN_SEGMENTS, // @eligi:raiox-flow-imports
+  NAME_PREFIX,
   STEPS,
   TICKET,
   TOOL_OPTIONS,
@@ -44,6 +46,8 @@ import {
   signupExpressRequest,
   type SignupExpressError,
 } from '@/lib/signupExpress.api'
+import { SEGMENT_GROUPS, SEGMENT_CHOICE_LABEL, isSegment } from '@/features/onboarding/segments' // @eligi:raiox-segs-shared-import
+import { PUBLIC_HOST } from '@/features/onboarding/onboarding.api'
 import styles from './Quiz.module.css'
 
 const STORAGE_KEY = 'eligi:raiox:answers:v1'
@@ -276,7 +280,9 @@ export default function QuizFlow() {
         const saved = window.sessionStorage.getItem(STORAGE_KEY)
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<Answers>
-          setAnswers((prev) => ({ ...prev, ...parsed }))
+          // @eligi:raiox-restore-seg — segmento salvo que nao existe mais vira null
+          const segment = isSegment(parsed.segment) ? parsed.segment : null
+          setAnswers((prev) => ({ ...prev, ...parsed, segment }))
         }
       } catch {
         // sessionStorage bloqueado (aba privada / storage cheio):
@@ -310,7 +316,11 @@ export default function QuizFlow() {
   /* ── Derivados ── */
   const revenue = estimatedRevenue(answers.weeklyAppointments, answers.avgTicket)
   const loss = estimatedLoss(answers.weeklyNoShows, answers.avgTicket)
-  const selectedSegment = SEGMENT_OPTIONS.find((s) => s.value === answers.segment)
+  // @eligi:raiox-more-state — "Outro tipo" abre a lista dos outros 16 segmentos;
+  // ela fica aberta enquanto o segmento escolhido estiver nela.
+  const [showMore, setShowMore] = useState(false)
+  const otherSelected = answers.segment !== null && !MAIN_SEGMENTS.includes(answers.segment)
+  const moreOpen = showMore || otherSelected
 
 
   /* ── Navegacao ── */
@@ -377,9 +387,9 @@ export default function QuizFlow() {
         que o React Compiler em strict marca — aqui e so leitura. ── */
   const suggestedBusinessName = useMemo(() => {
     const first = form.name.trim().split(' ')[0]
-    if (!first || !selectedSegment) return ''
-    return selectedSegment.namePrefix + ' do ' + first
-  }, [form.name, selectedSegment])
+    if (!first || !answers.segment) return ''
+    return NAME_PREFIX[answers.segment] + ' do ' + first // @eligi:raiox-name-prefix
+  }, [form.name, answers.segment])
 
   const businessNameValue = form.businessNameTouched
     ? form.businessName
@@ -540,18 +550,49 @@ export default function QuizFlow() {
             <div className={styles.grid}>
               {SEGMENT_OPTIONS.map((option) => {
                 const Icon = option.icon
+                // @eligi:raiox-more-ui — o cartao "Outro tipo" abre a lista
+                // em vez de escolher direto.
+                const isOther = option.value === 'STUDIO'
                 return (
                   <OptionCard
                     key={option.value}
                     label={option.label}
-                    selected={answers.segment === option.value}
-                    onSelect={() => selectSegment(option.value)}
+                    selected={isOther ? otherSelected : answers.segment === option.value}
+                    onSelect={() => (isOther ? setShowMore(true) : selectSegment(option.value))}
                   >
                     <Icon size={26} strokeWidth={1.6} />
                   </OptionCard>
                 )
               })}
             </div>
+            {moreOpen ? (
+              <div className={styles.more}>
+                {SEGMENT_GROUPS.map((group) => {
+                  const items = group.items.filter((s) => !MAIN_SEGMENTS.includes(s.value))
+                  if (items.length === 0) return null
+                  return (
+                    <div key={group.title} className={styles.moreGroup}>
+                      <span className={styles.moreLabel}>{group.title}</span>
+                      <div className={styles.chips}>
+                        {items.map((s) => (
+                          <button
+                            key={s.value}
+                            type="button"
+                            aria-pressed={answers.segment === s.value}
+                            className={[styles.chip, answers.segment === s.value ? styles.chipSelected : '']
+                              .filter(Boolean)
+                              .join(' ')}
+                            onClick={() => selectSegment(s.value)}
+                          >
+                            {s.value === 'STUDIO' ? 'Nenhum desses' : SEGMENT_CHOICE_LABEL[s.value]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : null}
           </section>
         ) : null}
 
@@ -851,7 +892,7 @@ export default function QuizFlow() {
                   disabled={submitting}
                 />
                 <em className={styles.hint}>
-                  Vira seu link: eligi.com.br/{previewSlug(businessNameValue)}
+                  Vira seu link: {PUBLIC_HOST}/{previewSlug(businessNameValue)}{/* @eligi:raiox-host-fix */}
                 </em>
               </label>
 

@@ -23,16 +23,12 @@ import {
   Smartphone,
   type LucideIcon,
 } from 'lucide-react'
+// @eligi:raiox-cfg-import — os 21 segmentos vem do onboarding (fonte unica).
+import type { Segment } from '@/features/onboarding/segments'
 
 export const WEEKS_PER_MONTH = 4.3
 
-export type Segment =
-  | 'BARBEARIA'
-  | 'SALAO_BELEZA'
-  | 'CLINICA_ESTETICA'
-  | 'SOBRANCELHAS_CILIOS'
-  | 'ESMALTERIA'
-  | 'STUDIO'
+export type { Segment } // @eligi:raiox-segs-type
 
 export type CurrentTool = 'whatsapp' | 'paper' | 'booksy' | 'other_app'
 
@@ -50,8 +46,43 @@ export const SEGMENT_OPTIONS: SegmentOption[] = [
   { value: 'SOBRANCELHAS_CILIOS', label: 'Lash designer', icon: Eye, namePrefix: 'Studio' },
   { value: 'ESMALTERIA', label: 'Manicure', icon: Hand, namePrefix: 'Studio' },
   { value: 'CLINICA_ESTETICA', label: 'Estética', icon: Heart, namePrefix: 'Studio' },
-  { value: 'STUDIO', label: 'Outro', icon: Store, namePrefix: 'Studio' },
+  { value: 'STUDIO', label: 'Outro tipo', icon: Store, namePrefix: 'Studio' },
 ]
+
+/* @eligi:raiox-segs-main — os 5 cartoes grandes. "Outro tipo" abre a lista com
+   os outros 16 segmentos (fisioterapia, podologia, tatuagem...). */
+export const MAIN_SEGMENTS: Segment[] = [
+  'BARBEARIA',
+  'SALAO_BELEZA',
+  'SOBRANCELHAS_CILIOS',
+  'ESMALTERIA',
+  'CLINICA_ESTETICA',
+]
+
+/** Prefixo do nome sugerido na ultima tela ("Clinica do Joao"). */
+export const NAME_PREFIX: Record<Segment, string> = {
+  BARBEARIA: 'Barbearia',
+  SALAO_BELEZA: 'Salão',
+  CLINICA_ESTETICA: 'Studio',
+  SOBRANCELHAS_CILIOS: 'Studio',
+  ESMALTERIA: 'Studio',
+  CLINICA_DEPILACAO: 'Studio',
+  SPA_CAPILAR: 'Studio',
+  STUDIO: 'Studio',
+  TRANCAS: 'Studio',
+  PODOLOGIA: 'Clínica',
+  MAQUIAGEM: 'Studio',
+  MICROPIGMENTACAO: 'Studio',
+  HARMONIZACAO: 'Clínica',
+  BRONZEAMENTO: 'Studio',
+  FISIOTERAPIA: 'Clínica',
+  MASSOTERAPIA: 'Espaço',
+  SPA: 'Spa',
+  PILATES: 'Studio',
+  ACUPUNTURA: 'Clínica',
+  TATUAGEM: 'Estúdio',
+  PIERCING: 'Estúdio',
+}
 
 export interface ToolOption {
   value: CurrentTool

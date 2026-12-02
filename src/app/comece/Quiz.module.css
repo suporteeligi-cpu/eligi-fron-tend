@@ -622,6 +622,61 @@
 /* ============================================================
    DESKTOP — pergunta a esquerda, resposta a direita, CTA ancorado
    ============================================================ */
+/* @eligi:raiox-more-css — lista de "Outro tipo" (os 16 segmentos alem dos
+   5 cartoes). Mesmo vocabulario das opcoes: borda fina, selecionado em
+   vermelho claro. */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+  animation: screenIn 320ms var(--ease) both;
+}
+
+.moreGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moreLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 21px;
+  background: #ffffff;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.chipSelected {
+  border-color: var(--red);
+  background: var(--red-tint);
+  font-weight: 600;
+}
+
 @media (min-width: 900px) {
   .shell {
     grid-template-rows: auto auto auto minmax(0, 1fr);
