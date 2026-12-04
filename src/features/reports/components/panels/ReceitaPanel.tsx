@@ -4,6 +4,7 @@
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { GLASS_CARD, GREEN } from '../../constants'
 import type { ReceitaData } from '../../types'
 
@@ -81,11 +82,9 @@ function TopList({ title, rows, empty }: { title: string; rows: { nome: string; 
 }
 
 export default function ReceitaPanel({ period }: { period: string }) {
-  const { data, loading } = useReportData<ReceitaData>('/reports/receita', period)
+  const { data, error, retry } = useReportData<ReceitaData>('/reports/receita', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, serie, porTipo, porPagamento, topServicos, topProdutos } = data
 

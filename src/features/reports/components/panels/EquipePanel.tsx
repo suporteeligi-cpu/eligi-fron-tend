@@ -2,6 +2,7 @@
 'use client'
 
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { GLASS_CARD } from '../../constants'
 import type { EquipeData } from '../../types'
 
@@ -22,11 +23,9 @@ function ini(s: string) {
 }
 
 export default function EquipePanel({ period }: { period: string }) {
-  const { data, loading } = useReportData<EquipeData>('/reports/equipe', period)
+  const { data, error, retry } = useReportData<EquipeData>('/reports/equipe', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, profissionais } = data
   const maxReceita = Math.max(1, ...profissionais.map((p) => p.receita))

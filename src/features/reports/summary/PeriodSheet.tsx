@@ -7,7 +7,8 @@ import { useState } from 'react'
 import dayjs from 'dayjs'
 import { ChevronLeft, ChevronRight, CalendarRange } from 'lucide-react'
 import CalendarPicker from '@/shared/components/CalendarPicker'
-import { useIsMobile } from '../hooks/useIsMobile'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { MOBILE_BP } from '../constants'
 import RqWindow from './RqWindow'
 import {
   GRAN_LABEL, TODAY, canGoNext, compareText, customOverlaps, daysOf, presetRange, rangeTitle, shiftPeriod, shortcut,
@@ -30,7 +31,7 @@ const SHORTCUTS: { id: Parameters<typeof shortcut>[0]; label: string }[] = [
 ]
 
 export default function PeriodSheet({ value, onApply, onClose }: Props) {
-  const isMobile = useIsMobile()
+  const isMobile = useIsMobile(MOBILE_BP + 1)
   const [p, setP] = useState<PeriodState>(value)
   const [cal, setCal] = useState<null | 'period' | 'compare'>(null)
 

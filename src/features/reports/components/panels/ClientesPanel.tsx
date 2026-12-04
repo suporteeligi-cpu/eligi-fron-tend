@@ -3,6 +3,7 @@
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { GLASS_CARD } from '../../constants'
 import type { ClientesData } from '../../types'
 
@@ -24,11 +25,9 @@ function ini(s: string) {
 }
 
 export default function ClientesPanel({ period }: { period: string }) {
-  const { data, loading } = useReportData<ClientesData>('/reports/clientes', period)
+  const { data, error, retry } = useReportData<ClientesData>('/reports/clientes', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, serie, receitaPorTipo, topClientes } = data
   const recTotal = receitaPorTipo.novos + receitaPorTipo.recorrentes

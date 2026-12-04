@@ -3,6 +3,7 @@
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { CLUB_BAD, CLUB_INK, CLUB_LINE, CLUB_OK, CLUB_PAPER, CLUB_PAPER_MUTED, GLASS_CARD } from '../../constants'
 import type { FluxoCaixaData, FluxoCaixaRaia, FluxoCaixaRaiaClube, FluxoFatia } from '../../types'
 import DeltaBadge from '../DeltaBadge'
@@ -296,18 +297,9 @@ function Breakdown({ title, rows, empty }: { title: string; rows: FluxoFatia[]; 
 // ─── Painel ────────────────────────────────────────────────────────────────────
 
 export default function FluxoCaixaPanel({ period }: { period: string }) {
-  const { data, loading, error } = useReportData<FluxoCaixaData>('/reports/fluxo-caixa', period)
+  const { data, error, retry } = useReportData<FluxoCaixaData>('/reports/fluxo-caixa', period)
 
-  if (error && !data) {
-    return (
-      <div role="alert" style={{ padding: 40, textAlign: 'center', color: LABEL, fontSize: 14 }}>
-        Não foi possível carregar o fluxo de caixa. Troque de mês ou recarregue a página.
-      </div>
-    )
-  }
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: FAINT }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { raias, serieRaias, porPagamento } = data
   const { operacional, clube, consolidado, parcial } = raias

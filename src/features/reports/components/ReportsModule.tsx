@@ -78,13 +78,6 @@ export default function ReportsModule() {
 
       {shown && (
         <div className={loading ? 'rq-loading' : undefined} aria-busy={loading}>
-          {error && (
-            <div className="rq-card" role="alert" style={{ padding: '12px 16px', marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 14, color: '#a32d2d' }}>{error.message}</span>
-              <button type="button" className="rq-btn2" onClick={() => setNonce((n) => n + 1)}>Tentar de novo</button>
-            </div>
-          )}
-
           {hero && <Hero q={hero} data={shown} onOpen={() => setOpen('entrou')} />}
 
           <div className="rq-grid">
