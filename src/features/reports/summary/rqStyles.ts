@@ -32,7 +32,7 @@ export const RQ_CSS = `
 .rq-pbtn b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rq-pbtn small{font-size:12px;color:${MUTED};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rq-ib{width:44px;height:44px;flex-shrink:0;border-radius:12px;border:.5px solid rgba(17,17,20,.12);background:#fff;display:grid;place-items:center}
-@media (max-width:640px){.rq-per{width:100%}.rq-pbtn{flex:1}}
+@media (max-width:640px){.rq-per{width:100%}.rq-pbtn{flex:1}.rq-pbtn b,.rq-pbtn small{white-space:normal}}
 .rq-card{background:#fff;border:.5px solid ${LINE};border-radius:16px;box-shadow:0 1px 2px rgba(17,17,20,.04)}
 .rq-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:20px 22px;width:100%;text-align:left;border:.5px solid ${LINE};background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(17,17,20,.04)}
 @media (max-width:760px){.rq-hero{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}}
@@ -40,6 +40,7 @@ export const RQ_CSS = `
 @media (max-width:640px){.rq-hero .big{font-size:36px}}
 .rq-hero .line{font-size:13px;color:${MUTED};margin-top:10px;line-height:1.4}
 .rq-chart{height:132px;min-width:0}
+@media (max-width:760px){.rq-chart{height:88px}}
 .rq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:1100px){.rq-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.rq-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}

@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight, ChevronDown, ChevronRight as Arrow } from 'l
 import { RQ_CSS } from '../summary/rqStyles'
 import { useSummary } from '../summary/useSummary'
 import {
-  canGoNext, compareText, initialPeriod, rangeTitle, shiftPeriod, toQuery, untilText,
+  canGoNext, compareText, initialPeriod, lastBucketIndex, rangeTitle, shiftPeriod, toQuery, untilText,
   type Grain, type PeriodState,
 } from '../summary/period'
 import { buildQuestions, type Question, type QuestionId } from '../summary/questions'
@@ -152,7 +152,8 @@ function Hero({ q, data, onOpen }: { q: Question; data: SummaryData; onOpen: () 
       </span>
       <span className="rq-chart" style={{ display: 'block' }} aria-hidden>
         {s.labels.length > 1 && (
-          <RevenueChart labels={s.labels} current={s.current} compare={s.compare.slice(0, 1)} names={names} compact />
+          <RevenueChart labels={s.labels} current={s.current} compare={s.compare.slice(0, 1)} names={names} compact
+            cutAt={lastBucketIndex(data.period.from, data.period.until, data.grain)} cutCompare={data.samePoint} />
         )}
       </span>
     </div>

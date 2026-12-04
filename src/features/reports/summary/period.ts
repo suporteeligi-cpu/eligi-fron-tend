@@ -174,3 +174,12 @@ export function shortcut(id: 'today' | 'week' | 'month' | 'last30' | 'last12'): 
     case 'last12': return { gran: 'free', from: d(TODAY).subtract(11, 'month').startOf('month').format(F), to: TODAY }
   }
 }
+
+/** Ultimo grupo do grafico que ja aconteceu (o resto do periodo ainda nao existe). */
+export function lastBucketIndex(from: string, until: string | null, grain: 'day' | 'week' | 'month'): number | null {
+  if (!until) return null
+  const u = dayjs(until).format(F)
+  if (grain === 'day') return d(u).diff(d(from), 'day')
+  if (grain === 'week') return Math.floor(weekStart(u).diff(weekStart(from), 'day') / 7)
+  return d(u).startOf('month').diff(d(from).startOf('month'), 'month')
+}

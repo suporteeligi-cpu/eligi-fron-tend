@@ -12,14 +12,19 @@ interface Props {
   compare: number[][]
   names: string[]
   compact?: boolean
+  /** depois deste grupo o periodo ainda nao aconteceu: a linha para */
+  cutAt?: number | null
+  /** a comparacao para no mesmo ponto */
+  cutCompare?: boolean
 }
 
 const CMP_COLORS = [RQ.CMP, RQ.CMP2, '#b8b8c0', '#dcdce2']
 
-export default function RevenueChart({ labels, current, compare, names, compact }: Props) {
+export default function RevenueChart({ labels, current, compare, names, compact, cutAt = null, cutCompare = false }: Props) {
   const rows = labels.map((label, i) => {
-    const r: Record<string, string | number | null> = { label, c0: current[i] ?? null }
-    compare.forEach((s, k) => { r[`p${k}`] = s[i] ?? null })
+    const after = cutAt != null && i > cutAt
+    const r: Record<string, string | number | null> = { label, c0: after ? null : (current[i] ?? null) }
+    compare.forEach((s, k) => { r[`p${k}`] = after && cutCompare ? null : (s[i] ?? null) })
     return r
   })
   return (
@@ -28,7 +33,7 @@ export default function RevenueChart({ labels, current, compare, names, compact 
         {!compact && <CartesianGrid stroke="rgba(17,17,20,.06)" vertical={false} />}
         <XAxis dataKey="label" hide={compact} tick={{ fontSize: 11, fill: RQ.FAINT }} tickLine={false} axisLine={false} minTickGap={18} />
         <YAxis hide={compact} width={56} tick={{ fontSize: 11, fill: RQ.FAINT }} tickLine={false} axisLine={false}
-          tickFormatter={(v) => (Number(v) >= 1000 ? `${Math.round(Number(v) / 1000)}k` : String(v))} />
+          tickFormatter={(v) => (Number(v) >= 1000 ? `${String(Math.round(Number(v) / 100) / 10).replace('.', ',')}k` : String(v))} />
         <Tooltip
           cursor={{ stroke: 'rgba(17,17,20,.15)' }}
           contentStyle={{ borderRadius: 12, border: '.5px solid rgba(17,17,20,.12)', fontSize: 12 }}

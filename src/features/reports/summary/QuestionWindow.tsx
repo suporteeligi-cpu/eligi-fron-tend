@@ -7,7 +7,7 @@ import { useState } from 'react'
 import RqWindow, { type WinTab } from './RqWindow'
 import RevenueChart, { CMP_COLORS } from './RevenueChart'
 import { RQ } from './rqStyles'
-import { GRAIN_LABEL, allowedGrains, rangeTitle, type Grain } from './period'
+import { GRAIN_LABEL, allowedGrains, lastBucketIndex, rangeTitle, type Grain } from './period'
 import type { Question, QuestionId } from './questions'
 import type { SummaryData } from './types'
 import PainelFull from './PainelFull'
@@ -63,7 +63,8 @@ export default function QuestionWindow({ q, data, title, onGrain, onClose }: Pro
             ))}
           </div>
           <div className="rqw-chart">
-            <RevenueChart labels={data.entrou.serie.labels} current={data.entrou.serie.current} compare={data.entrou.serie.compare} names={names} />
+            <RevenueChart labels={data.entrou.serie.labels} current={data.entrou.serie.current} compare={data.entrou.serie.compare} names={names}
+              cutAt={lastBucketIndex(data.period.from, data.period.until, data.grain)} cutCompare={data.samePoint} />
           </div>
           <div className="rqw-legend">
             <span><i />{names[0]}</span>

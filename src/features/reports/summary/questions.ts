@@ -293,7 +293,7 @@ export function buildQuestions(s: SummaryData): Question[] {
       q: 'E o estoque?',
       big: e.acabando === 0 ? 'Tudo em dia' : `${int(e.acabando)} acabando`,
       sub: `${brl0(e.valorParado)} parado na prateleira`,
-      delta: has ? pctDelta(e.vendidos.pct[0]) : null,
+      delta: null, // a variacao das vendas fica no Comparar: ao lado de "acabando" confundiria
       say: e.acabando > 0
         ? `${int(e.acabando)} produtos estão no limite ou zerados (${int(e.zerados)} zerados). ${int(e.vendidos.value)} unidades vendidas no período.`
         : `Nenhum produto no limite. ${int(e.vendidos.value)} unidades vendidas no período.`,
