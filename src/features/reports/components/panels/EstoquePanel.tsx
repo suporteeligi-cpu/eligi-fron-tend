@@ -3,6 +3,7 @@
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { GLASS_CARD } from '../../constants'
 import type { EstoqueData } from '../../types'
 
@@ -20,11 +21,9 @@ function Kpi({ label, value, alert }: { label: string; value: string; alert?: bo
 }
 
 export default function EstoquePanel({ period }: { period: string }) {
-  const { data, loading } = useReportData<EstoqueData>('/reports/estoque', period)
+  const { data, error, retry } = useReportData<EstoqueData>('/reports/estoque', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, movimentacao, baixoEstoque, topValor } = data
 

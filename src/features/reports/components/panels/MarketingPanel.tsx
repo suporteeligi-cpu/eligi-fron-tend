@@ -3,7 +3,9 @@
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts'
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { useMarketing } from '../../hooks/useMarketing'
+import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
+import type { MarketingData } from '../../types'
 import { GLASS_CARD, ONLINE, ONLINE_HI } from '../../constants'
 
 // cores do canal online (ONLINE/ONLINE_HI) vêm de constants
@@ -127,11 +129,9 @@ function VitrineCard({ v }: {
 }
 
 export default function MarketingPanel({ period }: { period: string }) {
-  const { data, loading } = useMarketing(period)
+  const { data, error, retry } = useReportData<MarketingData>('/reports/marketing', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, serieOnline, origem, topClientes, vitrine } = data
   const totalOrigem = origem.online + origem.manual

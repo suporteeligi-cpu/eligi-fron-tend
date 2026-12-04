@@ -9,7 +9,6 @@ import {
 
 /** Vermelho eligi — trocar por token do theme.ts se preferir centralizar */
 export const ACCENT = '#dc2626'
-export const ACCENT_GRADIENT = 'linear-gradient(135deg,#dc2626,#b91c1c)'
 
 /** Verde vibrante do gráfico de receita. Manter igual ao sparkline do dashboard. */
 export const GREEN = '#10B981'

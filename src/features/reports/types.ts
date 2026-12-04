@@ -1,7 +1,6 @@
 // src/features/reports/types.ts
-// Tipos do módulo Relatórios. O OverviewData espelha exatamente o que o
-// endpoint GET /reports/overview vai devolver — por isso trocar o mock pelo
-// fetch real depois é só mexer no hook, sem tocar nos componentes.
+// Tipos dos paineis mensais dos Relatorios (GET /reports/<painel>?period=YYYY-MM),
+// usados no Detalhe de cada pergunta. A tela principal usa summary/types.ts.
 
 import type { LucideIcon } from 'lucide-react'
 
@@ -24,53 +23,6 @@ export interface TabDef {
   /** subtítulo de 2–3 palavras: o que a aba mostra */
   hint: string
   icon: LucideIcon
-}
-
-export interface KpiDelta {
-  /** Variação percentual vs período anterior (ex: -59 = caiu 59%) */
-  pct: number
-}
-
-export interface MonthPoint {
-  /** rótulo curto do mês: 'Jan', 'Fev'... */
-  mes: string
-  /** valor real (null nos meses futuros) */
-  real: number | null
-  /** valor projetado (null nos meses já realizados, exceto o pivô) */
-  projecao: number | null
-}
-
-export interface ReceitaTipo {
-  tipo: string
-  pct: number
-  valor: number
-  /** cor do marcador (hex) */
-  cor: string
-}
-
-export interface OverviewData {
-  /** 'YYYY-MM' do período consultado */
-  periodo: string
-
-  kpis: {
-    agendamentos: number
-    agendamentosDelta: KpiDelta
-    receita: number
-    receitaDelta: KpiDelta
-    clientes: number
-    clientesNovos: number
-    /** % do faturamento que veio do link público (canal online) */
-    onlinePct: number
-  }
-
-  /** série anual de receita (real + projeção) pro gráfico */
-  serieReceita: MonthPoint[]
-
-  /** quebra de receita por tipo de venda */
-  receitaPorTipo: ReceitaTipo[]
-  // @eligi:painel-clube-tipo-front
-  /** KPI separado do EligiClub (nao soma na receita). null = negocio sem clube. */
-  clube: ClubMonthKpi | null
 }
 
 
@@ -135,14 +87,6 @@ export interface FluxoCaixaRaiaClube extends FluxoCaixaRaia {
   aLiberar: number
   /** Pote do mes anterior ainda nao fechado: vira rateio quando fechar. */
   poteAberto: { periodo: string; valor: number } | null
-}
-
-/** KPI do EligiClub no Painel (GET /reports/overview). */
-export interface ClubMonthKpi {
-  entradas: number
-  entradasDelta: { pct: number | null }
-  pagamentos: number
-  membrosAtivos: number
 }
 
 export interface FluxoCaixaData {

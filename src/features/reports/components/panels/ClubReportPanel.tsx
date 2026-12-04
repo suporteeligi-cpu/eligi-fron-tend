@@ -4,6 +4,7 @@
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useReportData } from '../../hooks/useReportData'
+import PanelStatus from '../PanelStatus'
 import { GLASS_CARD, GREEN, MONTHS_PT } from '../../constants'
 import type { ClubReportData } from '../../types'
 import EligiClubIcon from '@/app/components/navigation/EligiClubIcon'
@@ -180,11 +181,9 @@ function UsoPlanosCard({ rows }: { rows: ClubReportData['usoPlanos'] }) {
 }
 
 export default function ClubReportPanel({ period }: { period: string }) {
-  const { data, loading } = useReportData<ClubReportData>('/reports/club', period)
+  const { data, error, retry } = useReportData<ClubReportData>('/reports/club', period)
 
-  if (loading || !data) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'rgba(0,0,0,0.4)' }}>Carregando…</div>
-  }
+  if (!data) return <PanelStatus error={error} onRetry={retry} />
 
   const { kpis, evolucaoPote, receitaPorPlano, membros, resumo } = data
 
