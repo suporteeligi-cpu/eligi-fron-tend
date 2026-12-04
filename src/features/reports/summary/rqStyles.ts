@@ -18,8 +18,7 @@ export const RQ_CSS = `
 :where(.rq,.rqw) button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 :where(.rq,.rqw) button:disabled{cursor:not-allowed;opacity:.35}
 :where(.rq,.rqw) :is(button,a,input,[role=button]):focus-visible{outline:2px solid #dc2626;outline-offset:2px}
-.rq{font-family:${typography.fontFamily};color:${INK};max-width:1180px;margin:0 auto;padding:calc(var(--navbar-offset,104px) + 16px) 20px 40px}
-@media (max-width:640px){.rq{padding:calc(var(--navbar-offset,104px) + 8px) 16px calc(64px + env(safe-area-inset-bottom,0px) + 24px)}}
+.rq{font-family:${typography.fontFamily};color:${INK};max-width:1180px;margin:0 auto;padding:0 0 24px} /* @eligi:rq-sem-topo-duplo: o <main> ja desconta a navbar e a barra de baixo */
 .rq-num{font-family:${typography.fontFamilyDisplay};font-variant-numeric:tabular-nums;letter-spacing:-.035em}
 .rq-mono{font-family:${typography.fontFamilyMono};font-variant-numeric:tabular-nums}
 .rq-cents{font-size:.55em;color:${FAINT};letter-spacing:-.01em}

@@ -99,7 +99,7 @@ export function buildQuestions(s: SummaryData): Question[] {
       cents,
       sub: `${int(s.entrou.vendas.value)} vendas · ticket ${brl2(s.entrou.ticket.value)}`,
       delta: has ? pctDelta(r.pct[0]) : null,
-      say: parts.length ? cap(parts.join('. ')) + '.' : `${int(s.entrou.vendas.value)} vendas confirmadas no período.`,
+      say: parts.length ? parts.map(cap).join('. ') + '.' : `${int(s.entrou.vendas.value)} vendas confirmadas no período.`,
       rows: [
         ...s.entrou.porTipo.map((p) => ({ label: p.label, value: brl0(p.valor), note: `${p.pct}%` })),
         { label: 'Descontos dados', value: brl0(s.entrou.descontos.value) },
