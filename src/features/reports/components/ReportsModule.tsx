@@ -17,7 +17,7 @@ import {
 import { buildQuestions, type Question, type QuestionId } from '../summary/questions'
 import PeriodSheet from '../summary/PeriodSheet'
 import QuestionWindow from '../summary/QuestionWindow'
-import RevenueChart from '../summary/RevenueChart'
+import HeroChart from '../summary/HeroChart'
 import type { SummaryData } from '../summary/types'
 
 export default function ReportsModule() {
@@ -152,8 +152,9 @@ function Hero({ q, data, onOpen }: { q: Question; data: SummaryData; onOpen: () 
       </span>
       <span className="rq-chart" style={{ display: 'block' }} aria-hidden>
         {s.labels.length > 1 && (
-          <RevenueChart labels={s.labels} current={s.current} compare={s.compare.slice(0, 1)} names={names} compact
-            cutAt={lastBucketIndex(data.period.from, data.period.until, data.grain)} cutCompare={data.samePoint} />
+          <HeroChart labels={s.labels} current={s.current} compare={s.compare[0] ?? null}
+            cutAt={lastBucketIndex(data.period.from, data.period.until, data.grain)}
+            currentName={names[0]} compareName={names[1] ?? null} />
         )}
       </span>
     </div>
