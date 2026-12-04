@@ -40,7 +40,14 @@ export const RQ_CSS = `
 @media (max-width:640px){.rq-hero .big{font-size:36px}}
 .rq-hero .line{font-size:13px;color:${MUTED};margin-top:10px;line-height:1.4}
 .rq-chart{height:132px;min-width:0}
-@media (max-width:760px){.rq-chart{height:88px}}
+@media (max-width:760px){.rq-chart{height:112px}}
+.rq-hc{display:flex;flex-direction:column;height:100%;min-width:0}
+.rq-hc-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:${MUTED}}
+.rq-hc-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rq-hc-legend i{display:inline-block;width:14px;height:0;border-top:2px solid ${INK}}
+.rq-hc-legend i.dash{border-top:1.5px dashed #9a9aa3}
+.rq-hc-plot{flex:1;min-height:0;display:block}
+.rq-hc-axis{display:flex;justify-content:space-between;font-size:11px;color:${FAINT}}
 .rq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:1100px){.rq-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.rq-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
