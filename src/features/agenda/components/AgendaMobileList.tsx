@@ -33,6 +33,7 @@ import {
 } from '../constants'
 import { WorkingHours } from './AgendaBoard'
 import { vacationLabel } from '@/features/vacations/agenda' // @eligi:vac-fe-mobile-import
+import { ExtendedRail, FlameCoin, extendedLabel, extendedMinutes, withExtended } from '@/features/extended-hours-pro/agenda'
 import VacationQuickSheet from '@/features/vacations/VacationQuickSheet'
 
 // ─── Constantes locais ────────────────────────────────────────────────────────
@@ -116,6 +117,7 @@ function ProfTabs({ professionals, selected, bookings, statusOf, onChange }: {
         .ptab .ptab-av{position:relative; display:inline-flex}
         .ptab .ptab-dot{position:absolute; right:-2px; bottom:-2px; width:9px; height:9px; border-radius:50%; border:2px solid #fff}
         .ptab.is-off .ptab-av > span:first-child{filter:grayscale(1); opacity:.5}
+        .ptab .ptab-xh{position:absolute; right:-5px; top:-5px; display:inline-flex}
         .ptab .ptab-ct{font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; color:${TAB_INK3}}
         .ptab .ptab-nm{color:inherit}
         .ptab-ind{position:absolute; bottom:0; left:0; height:3px; border-radius:3px 3px 0 0; background:${TAB_INK}; transition:transform .32s cubic-bezier(0.34,1.3,0.64,1), width .32s cubic-bezier(0.34,1.3,0.64,1); pointer-events:none}
@@ -130,13 +132,14 @@ function ProfTabs({ professionals, selected, bookings, statusOf, onChange }: {
             key={p.id}
             role="tab"
             aria-selected={isActive}
-            aria-label={`${p.name}, ${count} ${count === 1 ? 'agendamento' : 'agendamentos'}${st ? `, ${STATUS_DOT[st].label}` : ''}`}
+            aria-label={`${p.name}, ${count} ${count === 1 ? 'agendamento' : 'agendamentos'}${st ? `, ${STATUS_DOT[st].label}` : ''}${p.extended ? `, Modo Dezembro ${extendedLabel(p.extended)}` : ''}`}
             className={`ptab${isActive ? ' ptab-active' : ''}${st === 'off' ? ' is-off' : ''}`}
             onClick={() => onChange(p.id)}
           >
             <span className="ptab-av">
               <TabAvatar p={p} />
               {st && <span className="ptab-dot" style={{ background: STATUS_DOT[st].color }} />}
+              {p.extended && <span className="ptab-xh"><FlameCoin size={13} /></span> /* @eligi:pxh-fe-rail-tab */}
             </span>
             <span className="ptab-nm">{first}</span>
             <span className="ptab-ct">{st === 'off' && count === 0 ? (p.vacation ? 'férias' : 'folga') /* @eligi:vac-fe-mobile-tab */ : count}</span>
@@ -207,8 +210,9 @@ export default function AgendaMobileList({
         arr.push(toMinutes(preview.time), toMinutes(preview.time) + preview.duration)
       }
     }
+    arr.push(...extendedMinutes(professionals)) // @eligi:pxh-fe-rail-range
     return arr
-  }, [bookings, preview, selectedDate])
+  }, [bookings, preview, selectedDate, professionals])
 
   const { startHour: START_HOUR, endHour: END_HOUR, startMin: START_MIN } = useMemo(
     () => computeGridRange(workingHours, { startHour: DEFAULT_START_HOUR_MOBILE, endHour: DEFAULT_END_HOUR_MOBILE }, extraMinutes),
@@ -257,7 +261,7 @@ export default function AgendaMobileList({
   const nowMin = isTodaySel && currentY >= 0 ? Math.round(START_MIN + currentY / PX_PER_MIN) : null
   function statusOf(p: AgendaProfessional): ProfStatus {
     if (nowMin === null) return null
-    const wh = p.workingHours ?? workingHours
+    const wh = withExtended(p.workingHours ?? workingHours, p.extended) // @eligi:pxh-fe-rail-status
     if (wh && !wh.open) return 'off'
     if (wh && (nowMin < toMinutes(wh.startTime) || nowMin >= toMinutes(wh.endTime))) return null
     const busy = unique.some(b =>
@@ -291,7 +295,8 @@ export default function AgendaMobileList({
   const profBlocks   = useMemo(() => blocks.filter(bl => bl.professionalId === activeProfId), [blocks, activeProfId])
   const layout       = useMemo(() => computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]), [profBookings, profBlocks]) // @eligi:bg-mob-layout
   const offHours     = useMemo(() => {
-    const ph = professionals.find(p => p.id === activeProfId)?.workingHours ?? workingHours
+    const ap = professionals.find(p => p.id === activeProfId)
+    const ph = withExtended(ap?.workingHours ?? workingHours, ap?.extended) // @eligi:pxh-fe-rail-mobile
     return computeOffHoursOverlay({ workingHours: ph, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
   }, [professionals, activeProfId, workingHours, START_MIN, END_HOUR, TOTAL_H])
 
@@ -681,6 +686,7 @@ export default function AgendaMobileList({
               postH={offHours.postH} closed={offHours.closed} totalH={TOTAL_H}
               label={vacationLabel(professionals.find(p => p.id === activeProfId)?.vacation) /* @eligi:vac-fe-mobile-label */}
             />
+            <ExtendedRail extended={professionals.find(p => p.id === activeProfId)?.extended} startMin={START_MIN} endMin={END_HOUR * 60} pxPerMin={PX_PER_MIN} zIndex={Z.offHoursOverlay} />
 
             {/* Preview ghost */}
             {previewItems.map((it, gi) => {
