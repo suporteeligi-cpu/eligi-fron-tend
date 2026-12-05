@@ -332,6 +332,18 @@ export default function ModoDezembroPage() {
           </button>
         )}
 
+        {/* @eligi:pxh-fe-entry — horario estendido de cada profissional (mais cedo e mais tarde) */}
+        {dto && (
+          <Link href="/dashboard/configuracoes/modo-dezembro/profissionais" className="xhc-status" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px' }}>
+            <FlameIcon size={22} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ display: 'block', fontSize: 15, color: INK }}>Por profissional</b>
+              <span style={{ display: 'block', fontSize: 13, lineHeight: 1.4, color: INK_3 }}>Abra horários mais cedo e mais tarde para cada pessoa, nos dias que escolher.</span>
+            </span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: XH.ink }}>Abrir</span>
+          </Link>
+        )}
+
         {load === null && <div className="xhc-skel" aria-busy="true" aria-label="Carregando" />}
 
         {load?.forbidden && (

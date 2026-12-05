@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation'
 import { FlameIcon, XH_CSS } from './ui'
 import XhSimulator from './XhSimulator'
 import { fetchXh, errorStatus, inSeason, isRunning, type XhDto } from './api'
+import { fetchMe } from '@/features/extended-hours-pro/api' // @eligi:pxh-pill-import
 
 const CFG_HREF = '/dashboard/configuracoes/modo-dezembro'
 
@@ -18,6 +19,8 @@ export default function XhFlamePill() {
   const router = useRouter()
   const [dto, setDto] = useState<XhDto | null>(null)
   const [sim, setSim] = useState(false)
+  // @eligi:pxh-pill-me — quem nao configura a loja (403) ve o PROPRIO Modo Dezembro, se ligado.
+  const [mine, setMine] = useState<{ from: string | null; until: string | null } | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -25,10 +28,37 @@ export default function XhFlamePill() {
       .then((d) => { if (vivo) setDto(d) })
       .catch((e) => {
         // 403 = cargo sem acesso (esperado). O resto vai para o log.
-        if (errorStatus(e) !== 403) console.error('[modo-dezembro] pilula', e)
+        if (errorStatus(e) !== 403) { console.error('[modo-dezembro] pilula', e); return }
+        fetchMe()
+          .then((me) => {
+            const c = me.professional.config
+            if (vivo && c?.active && c.dates.length > 0) setMine({ from: c.floorTime, until: c.ceilTime })
+          })
+          .catch((e2) => {
+            // 404 = conta sem profissional (esperado).
+            if (errorStatus(e2) !== 404) console.error('[modo-dezembro] pilula (meu)', e2)
+          })
       })
     return () => { vivo = false }
   }, [])
+
+  if (!dto && mine) {
+    const range = mine.from && mine.until ? `${mine.from}–${mine.until}` : mine.until ? `até ${mine.until}` : `de ${mine.from}`
+    return (
+      <>
+        <style>{XH_CSS}</style>
+        <button
+          type="button"
+          className="xh-pill on"
+          onClick={() => router.push('/dashboard/agenda/modo-dezembro')}
+          aria-label={`Meu Modo Dezembro ligado: ${range}. Abrir`}
+        >
+          <span className="xh-pill-ic"><FlameIcon size={22} /></span>
+          <span>Meu Modo Dezembro</span>
+        </button>
+      </>
+    )
+  }
 
   if (!dto) return null
   const running = isRunning(dto)
