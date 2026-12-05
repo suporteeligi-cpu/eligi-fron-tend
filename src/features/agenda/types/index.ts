@@ -1,4 +1,5 @@
 // src/features/agenda/types/index.ts
+import type { ExtendedBands } from '@/features/extended-hours-pro/agenda'
 
 export type AgendaProfessional = {
   id:        string
@@ -7,6 +8,8 @@ export type AgendaProfessional = {
   workingHours?: { open: boolean; startTime: string; endTime: string } | null   // horário do prof no dia; null/ausente = segue o estabelecimento
   // @eligi:vac-fe-type — de ferias no dia pedido (back: /agenda/day). null/ausente = trabalha
   vacation?: { startDate: string; endDate: string; returnDate: string } | null
+  // @eligi:pxh-fe-rail-type — janela do Modo Dezembro no dia (trilho de fogo). null/ausente = sem
+  extended?: ExtendedBands | null
 }
 
 export type BookingStatus = 'CONFIRMED' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW'

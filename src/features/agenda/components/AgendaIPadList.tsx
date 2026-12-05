@@ -35,6 +35,7 @@ import {
 } from '../constants'
 import { WorkingHours } from './AgendaBoard'
 import { vacationLabel, vacationNote } from '@/features/vacations/agenda' // @eligi:vac-fe-ipad-import
+import { AvatarFlame, ExtendedRail, extendedMinutes, withExtended } from '@/features/extended-hours-pro/agenda'
 
 // ─── Constantes locais ────────────────────────────────────────────────────────
 const TIME_COL_W = agendaLayout.timeColWidth
@@ -117,8 +118,9 @@ export default function AgendaIPadList({
         arr.push(toMinutes(preview.time), toMinutes(preview.time) + preview.duration)
       }
     }
+    arr.push(...extendedMinutes(professionals)) // @eligi:pxh-fe-rail-range
     return arr
-  }, [bookings, preview, selectedDate])
+  }, [bookings, preview, selectedDate, professionals])
 
   const { startHour: START_HOUR, endHour: END_HOUR, startMin: START_MIN } = useMemo(
     () => computeGridRange(workingHours, { startHour: DEFAULT_START_HOUR_DESKTOP, endHour: DEFAULT_END_HOUR_DESKTOP }, extraMinutes),
@@ -587,7 +589,10 @@ export default function AgendaIPadList({
               fontWeight:600, fontSize:13, color:colors.gray['900'],
               cursor:'pointer', userSelect:'none', overflow:'hidden',
             }}>
-              <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={isCollapsed ? 22 : 30} />
+              <span style={{ position:'relative', display:'inline-flex', flexShrink:0 }}>
+                <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={isCollapsed ? 22 : 30} />
+                <AvatarFlame extended={p.extended} size={isCollapsed ? 12 : 14} />
+              </span>
               {!isCollapsed && (
                 <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:120 }}>
                   {p.name}
@@ -628,7 +633,7 @@ export default function AgendaIPadList({
             const profBookings = unique.filter(b => b.professionalId === p.id)
             const profBlocks   = blocks.filter(bl => bl.professionalId === p.id)
             const layout       = computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]) // @eligi:bg-ipad-layout
-            const profHours    = p.workingHours ?? workingHours
+            const profHours    = withExtended(p.workingHours ?? workingHours, p.extended) // @eligi:pxh-fe-rail-ipad
             const offHours     = computeOffHoursOverlay({ workingHours: profHours, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
 
             // FIX BUG #9: filtra preview corretamente
@@ -688,6 +693,7 @@ export default function AgendaIPadList({
                   postH={offHours.postH} closed={offHours.closed} totalH={TOTAL_H}
                   label={vacationLabel(p.vacation) /* @eligi:vac-fe-ipad-label */}
                 />
+                <ExtendedRail extended={p.extended} startMin={START_MIN} endMin={END_HOUR * 60} pxPerMin={PX_PER_MIN} zIndex={Z.offHoursOverlay} compact={professionals.length - collapsedSet.size > 4} />
 
                 {/* Bloqueios */}
                 {profBlocks.map(bl => {

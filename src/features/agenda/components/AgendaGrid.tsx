@@ -33,6 +33,7 @@ import {
 } from '../constants'
 import { WorkingHours } from './AgendaBoard'
 import { vacationLabel, vacationNote } from '@/features/vacations/agenda' // @eligi:vac-fe-grid-import
+import { AvatarFlame, ExtendedRail, extendedLabel, extendedMinutes, withExtended } from '@/features/extended-hours-pro/agenda'
 
 // ─── Constantes de layout ─────────────────────────────────────────────────────
 const TIME_COL_W = agendaLayout.timeColWidth
@@ -148,8 +149,9 @@ export default function AgendaGrid({
         arr.push(toMinutes(preview.time), toMinutes(preview.time) + preview.duration)
       }
     }
+    arr.push(...extendedMinutes(professionals)) // @eligi:pxh-fe-rail-range
     return arr
-  }, [bookings, preview, selectedDate])
+  }, [bookings, preview, selectedDate, professionals])
 
   const { startHour: START_HOUR, endHour: END_HOUR, startMin: START_MIN } = useMemo(
     () => computeGridRange(workingHours, { startHour: DEFAULT_START_HOUR_DESKTOP, endHour: DEFAULT_END_HOUR_DESKTOP }, extraMinutes),
@@ -584,7 +586,7 @@ export default function AgendaGrid({
             const profBookings = unique.filter(b => b.professionalId === p.id)
             const profBlocks   = blocks.filter(bl => bl.professionalId === p.id)
             const layout       = computeOverlapLayout([...profBookings, ...blockLayoutItems(profBlocks)]) // @eligi:bg-grid-layout
-            const profHours    = p.workingHours ?? workingHours
+            const profHours    = withExtended(p.workingHours ?? workingHours, p.extended) // @eligi:pxh-fe-rail-grid
             const offHours     = computeOffHoursOverlay({ workingHours: profHours, startMin: START_MIN, endHour: END_HOUR, totalH: TOTAL_H, pxPerMin: PX_PER_MIN })
             const isColTarget  = isMovingReal && hoverProfId === p.id && hoverProfId !== drag?.fromProfId
 
@@ -618,7 +620,10 @@ export default function AgendaGrid({
                   background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(20px)',
                   borderBottom: `1px solid ${colors.gray.border}`,
                 }}>
-                  <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={22} />
+                  <span style={{ position: 'relative', display: 'inline-flex' }}>
+                    <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={22} />
+                    <AvatarFlame extended={p.extended} size={12} />
+                  </span>
                 </div>
                 <div style={{ position: 'relative', height: TOTAL_H, flex: 1 }}>
                   <HeatmapStrip bookings={profBookings} startMin={START_MIN} endHour={END_HOUR} totalH={TOTAL_H} pxPerMin={PX_PER_MIN} />
@@ -639,7 +644,7 @@ export default function AgendaGrid({
                   onPointerUp={onColPointerUp}
                   onPointerCancel={onColPointerUp}
                   onClick={() => { if (colClickSuppressRef.current) return; onToggleCollapse(p.id) }}
-                  title={`Recolher ${p.name} · arraste pra reordenar`}
+                  title={`Recolher ${p.name}${p.extended ? ` · Modo Dezembro ${extendedLabel(p.extended)}` : ''} · arraste pra reordenar`}
                   style={{
                     height: HEADER_H, flexShrink: 0,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -659,7 +664,10 @@ export default function AgendaGrid({
                     overflow: 'hidden',
                   }}
                 >
-                  <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={28} />
+                  <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+                    <ProfAvatar name={p.name} avatarUrl={p.avatarUrl} size={28} />
+                    <AvatarFlame extended={p.extended} />
+                  </span>
                   <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth: 80 }}>
                     {p.name}
                   </span>
@@ -700,6 +708,7 @@ export default function AgendaGrid({
                   totalH={TOTAL_H}
                   label={vacationLabel(p.vacation) /* @eligi:vac-fe-grid-label */}
                 />
+                <ExtendedRail extended={p.extended} startMin={START_MIN} endMin={END_HOUR * 60} pxPerMin={PX_PER_MIN} zIndex={Z.offHoursOverlay} compact={collapsedSet.size === 0 && professionals.length > 5} />
 
                 {/* Bloqueios */}
                 {profBlocks.map(bl => {
