@@ -14,7 +14,7 @@
 // Nada se perde: aria-label e title listam todos os selos; o clique abre o detalhe.
 import {
   AlertTriangle, Cake, RefreshCw, DollarSign, Globe, Rocket, Heart,
-  ShoppingBag, Star, Repeat, StickyNote,
+  ShoppingBag, Star, Repeat, StickyNote, Flame,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { inkForPastel, cardSurface } from '../../utils/contrast'
@@ -25,7 +25,7 @@ import { AgendaBooking } from '../../types'
 
 export type CardVariant = 'desktop' | 'mobile'
 
-type SealTone = 'alert' | 'paid' | 'club' | 'online' | 'pref' | 'bday' | 'bdayWeek' | 'neutral'
+type SealTone = 'alert' | 'paid' | 'club' | 'online' | 'pref' | 'bday' | 'bdayWeek' | 'flame' | 'neutral'
 interface Seal { key: string; label: string; tone: SealTone; icon: LucideIcon }
 
 const H_FULL  = 64
@@ -47,12 +47,13 @@ const COIN_BG: Record<SealTone, string> = {
   pref:    brand.core.redAction,
   bday:    BDAY_PINK,
   bdayWeek: brand.core.white,
+  flame:   brand.extendedHours.flame, // @eligi:pxh-card-coin — Modo Dezembro
   neutral: '#8a8a93',
 }
 const COIN_INK: Record<SealTone, string> = {
   alert: brand.core.graphite, paid: brand.core.white, club: brand.core.white,
   online: brand.core.white, pref: brand.core.white, bday: brand.core.white,
-  bdayWeek: BDAY_PINK, neutral: brand.core.white,
+  bdayWeek: BDAY_PINK, flame: brand.core.white, neutral: brand.core.white,
 }
 // Ate este numero de selos, todos aparecem; acima, os primeiros + "+N".
 const MAX_STACK = 3
@@ -63,6 +64,8 @@ export function buildSeals(b: AgendaBooking): Seal[] {
   if (b.clubPastDue)            out.push({ key: 'club-due', label: 'Clube vencido',    tone: 'alert',   icon: AlertTriangle })
   if (b.birthdayInDays === 0)   out.push({ key: 'bday',     label: 'Aniversário hoje', tone: 'bday',    icon: Cake })
   if (b.membershipExpired)      out.push({ key: 'renew',    label: 'Renovar plano',    tone: 'alert',   icon: RefreshCw })
+  // @eligi:pxh-card-seal — Modo Dezembro: logo depois dos alertas, para caber no card curto
+  if (b.extendedHours)          out.push({ key: 'xh', label: b.extendedHours === 'EARLY' ? 'Antes do horário' : 'Depois do horário', tone: 'flame', icon: Flame })
   if (b.isPaid)                 out.push({ key: 'paid',     label: 'Pago',             tone: 'paid',    icon: DollarSign })
   if (b.hasClub)                out.push({ key: 'club',     label: 'Clube',            tone: 'club',    icon: Globe })
   if (b.fromOnline)             out.push({ key: 'online',   label: 'Online',           tone: 'online',  icon: Rocket })
@@ -201,7 +204,8 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
         paddingLeft: (tier === 'full' || tier === 'mid' ? 10 : 9) + surface.padLeft, // @eligi:card-variant-pad
         gap: tier === 'full' ? 2 : 1,
         cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none',
-        boxShadow: [surface.inset, isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)'].filter(Boolean).join(', '), // @eligi:card-variant-shadow
+        // @eligi:pxh-card-border — direcao C: card alto ganha a borda de fogo
+        boxShadow: [surface.inset, booking.extendedHours && tier === 'full' ? `inset 0 0 0 2px ${brand.extendedHours.flame}` : null, isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)'].filter(Boolean).join(', '), // @eligi:card-variant-shadow
         transform: isDragging ? 'scale(1.04)' : undefined,
         transition: isDragging ? 'none' : 'box-shadow 0.15s ease, transform 0.12s ease',
       }}

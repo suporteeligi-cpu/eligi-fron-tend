@@ -31,6 +31,7 @@ interface ApiBooking {
   clubPastDue?:            boolean   // @eligi:loyalty-api-type — clube PAST_DUE
   membershipExpired?:      boolean   // assinatura do caixa vencida
   seriesId?:               string | null  // @eligi:series-api-type
+  extendedHours?:          'EARLY' | 'LATE' | null  // @eligi:pxh-api-type — caiu no horario estendido
   // legado
   time?:     string
   duration?: number
@@ -82,6 +83,7 @@ function adaptBooking(b: ApiBooking): AgendaBooking {
     clubPastDue:            b.clubPastDue ?? false,       // @eligi:loyalty-adapt
     membershipExpired:      b.membershipExpired ?? false,
     seriesId:               b.seriesId ?? null,         // @eligi:series-adapt
+    extendedHours:          b.extendedHours ?? null,    // @eligi:pxh-adapt
     // @eligi:birthday-adapt -- ?? null e NAO ?? false: ausencia de data nao e 'dia 0'
     birthdayInDays:         b.birthdayInDays ?? null,
     birthdayAge:            b.birthdayAge    ?? null,
