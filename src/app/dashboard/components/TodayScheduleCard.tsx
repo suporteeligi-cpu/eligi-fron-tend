@@ -1,297 +1,93 @@
 'use client'
 // src/app/dashboard/components/TodayScheduleCard.tsx
-// @eligi:today-timeline
-// "Seu dia" — agenda de hoje em formato de linha do tempo.
-//
-// v2 (fatia 3):
-//   - trilho vertical com marcador por horario, em vez de linhas empilhadas
-//   - o proximo atendimento ganha destaque (marcador verde + fundo suave)
-//   - vazio deixa de ser "Nenhum agendamento hoje" seco: informa quantos ha
-//     para amanha, que e a unica informacao real que a API entrega hoje.
-//
-// Degradacao consciente (decisao 2a): a API devolve so a CONTAGEM de amanha
-// (kpis.tomorrowBookings), nao o horario nem o cliente. O card diz exatamente
-// isso e nada alem — nada de inventar "09:30 · Rodrigo" que o payload nao tem.
+// @eligi:vg-a-dia - "Seu dia" da Visao geral, direcao A (dez/2026).
+// Lista do dia: o ultimo que ja passou (apagado), o proximo em verde e os
+// seguintes. Traco com a cor do servico, selo "link" para quem marcou online.
+// Sem relogio no render: passou ou nao vem do back (`isPast`).
+// A API so manda a CONTAGEM de amanha; o card nao inventa nome nem horario.
 
-import { useRouter } from 'next/navigation'
-import { CalendarCheck, ChevronRight, Rocket, Sun } from 'lucide-react'
-import { colors, typography, radius, shadows, glassCard, inkLight } from '@/shared/theme'
-import { TodayScheduleItem } from '@/features/dashboard/types'
+import Link from 'next/link'
+import { ChevronRight, Sun } from 'lucide-react'
+import type { TodayScheduleItem } from '@/features/dashboard/types'
+import { VG } from '../vgStyles'
 
-const DISPLAY_FONT = `'Space Grotesk', ${typography.fontFamily}`
-
-const MAX_ROWS = 5
+const MAX_NEXT = 5
 
 interface Props {
   items:         TodayScheduleItem[]
   tomorrowCount: number
 }
 
+function plural(n: number, s: string, p: string) { return n === 1 ? s : p }
+
 export default function TodayScheduleCard({ items, tomorrowCount }: Props) {
-  const router = useRouter()
+  const past    = items.filter(i => i.isPast)
+  const pending = items.filter(i => !i.isPast)
+  const shown   = [...past.slice(-1), ...pending.slice(0, MAX_NEXT)]
+  const later   = Math.max(0, pending.length - MAX_NEXT)
+  const nextId  = pending[0]?.id
 
-  const pending  = items.filter(i => !i.isPast)
-  const upcoming = pending.slice(0, MAX_ROWS)
-  // Sem nada pela frente, mostra o que ja passou (mais recente primeiro).
-  const display  = upcoming.length > 0 ? upcoming : items.slice(-MAX_ROWS).reverse()
-  const isFuture = upcoming.length > 0
-  const hidden   = isFuture ? Math.max(0, pending.length - upcoming.length) : 0
-
-  const plural = (n: number, s: string, p: string) => (n === 1 ? s : p)
+  const tail = [
+    later > 0 ? `+ ${later} mais tarde` : null,
+    `amanhã: ${tomorrowCount > 0 ? `${tomorrowCount} ${plural(tomorrowCount, 'marcado', 'marcados')}` : 'nada marcado ainda'}`,
+  ].filter(Boolean).join(' · ')
 
   return (
-    <div style={{
-      ...glassCard,
-      borderRadius:  radius['2xl'],
-      boxShadow:     shadows.sm,
-      padding:       '16px 18px',
-      fontFamily:    typography.fontFamily,
-      display:       'flex',
-      flexDirection: 'column',
-      gap:           12,
-    }}>
-      {/* cabecalho */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{
-          display:      'grid',
-          placeItems:   'center',
-          width:        32,
-          height:       32,
-          flexShrink:   0,
-          borderRadius: radius.sm,
-          background:   inkLight.info.bg,
-        }}>
-          <CalendarCheck size={15} color={inkLight.info.text} strokeWidth={2.2} />
-        </span>
-
-        <span style={{
-          flex:          1,
-          minWidth:      0,
-          fontSize:      10.5,
-          fontWeight:    typography.weight.bold,
-          color:         inkLight.label,
-          textTransform: 'uppercase',
-          letterSpacing: '.12em',
-        }}>
-          {isFuture ? `Seu dia · ${pending.length} pela frente` : 'Seu dia'}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => router.push('/dashboard/agenda')}
-          style={{
-            flexShrink:              0,
-            background:              'transparent',
-            border:                  'none',
-            padding:                 '4px 2px',
-            color:                   colors.red.DEFAULT,
-            fontSize:                12.5,
-            fontWeight:              typography.weight.bold,
-            fontFamily:              'inherit',
-            cursor:                  'pointer',
-            display:                 'flex',
-            alignItems:              'center',
-            gap:                     2,
-            whiteSpace:              'nowrap',
-            WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          Ver agenda
-          <ChevronRight size={14} strokeWidth={2.4} />
-        </button>
+    <section className="vg-card" style={{ padding: '16px 20px' }} aria-labelledby="vg-dia-t">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div className="vg-eye" id="vg-dia-t">
+          Seu dia{pending.length > 0 ? ` · ${pending.length} pela frente` : ''}
+        </div>
+        <Link href="/dashboard/agenda" className="vg-link" style={{ textDecoration: 'none' }}>
+          Abrir agenda <ChevronRight size={16} aria-hidden />
+        </Link>
       </div>
 
-      {display.length === 0 ? (
-        <div style={{
-          display:        'flex',
-          alignItems:     'center',
-          gap:            12,
-          padding:        '10px 2px 14px',
-        }}>
-          <span style={{
-            display:      'grid',
-            placeItems:   'center',
-            width:        44,
-            height:       44,
-            flexShrink:   0,
-            borderRadius: radius.md,
-            background:   'rgba(0,0,0,0.04)',
-          }}>
-            <Sun size={20} color={colors.gray.dimText} strokeWidth={2} />
+      {shown.length === 0 ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0 6px' }}>
+          <span aria-hidden style={{ width: 44, height: 44, borderRadius: 12, background: VG.TRACK, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+            <Sun size={20} color={VG.FAINT} />
           </span>
-          <span style={{ minWidth: 0 }}>
-            <span style={{
-              display:    'block',
-              fontSize:   14,
-              fontWeight: typography.weight.bold,
-              color:      inkLight.strong,
-            }}>
-              Agenda livre hoje
-            </span>
-            <span style={{
-              display:    'block',
-              fontSize:   12.5,
-              color:      inkLight.label,
-              marginTop:  2,
-              lineHeight: 1.4,
-            }}>
+          <span>
+            <b style={{ display: 'block', fontSize: 15 }}>Agenda livre hoje</b>
+            <span style={{ display: 'block', fontSize: 13, color: VG.FAINT, marginTop: 2 }}>
               {tomorrowCount > 0
-                ? `${tomorrowCount} ${plural(tomorrowCount, 'cliente confirmado', 'clientes confirmados')} para amanhã.`
-                : 'Nada marcado para amanhã ainda — vale divulgar o link.'}
+                ? `${tomorrowCount} ${plural(tomorrowCount, 'cliente marcado', 'clientes marcados')} para amanhã.`
+                : 'Nada marcado para amanhã ainda. Vale divulgar o seu link.'}
             </span>
           </span>
         </div>
       ) : (
-        <div style={{ position: 'relative', paddingLeft: 22 }}>
-          {/* trilho vertical */}
-          <span
-            aria-hidden
-            style={{
-              position:     'absolute',
-              left:         6,
-              top:          10,
-              bottom:       10,
-              width:        2,
-              background:   'rgba(0,0,0,0.08)',
-              borderRadius: 2,
-            }}
-          />
-
-          {display.map((b, idx) => {
-            const isNext = isFuture && idx === 0
-            const dim    = b.isPast
-
-            return (
-              <div
-                key={b.id}
-                style={{
-                  position:     'relative',
-                  display:      'flex',
-                  alignItems:   'center',
-                  gap:          10,
-                  padding:      '9px 8px 9px 10px',
-                  marginLeft:   -4,
-                  borderRadius: radius.sm,
-                  background:   isNext ? inkLight.ok.bg : 'transparent',
-                }}
-              >
-                {/* marcador */}
-                <span
-                  aria-hidden
-                  style={{
-                    position:     'absolute',
-                    left:         -20,
-                    width:        10,
-                    height:       10,
-                    borderRadius: '50%',
-                    background:   isNext ? inkLight.ok.text : '#fff',
-                    border:       `2px solid ${
-                      isNext
-                        ? inkLight.ok.text
-                        : (b.serviceColor ?? 'rgba(0,0,0,0.28)')
-                    }`,
-                    boxShadow:    '0 0 0 3px rgba(255,255,255,0.9)',
-                  }}
-                />
-
-                <span style={{
-                  flexShrink:         0,
-                  minWidth:           40,
-                  fontFamily:         DISPLAY_FONT,
-                  fontSize:           14,
-                  fontWeight:         typography.weight.bold,
-                  color:              dim ? inkLight.label : inkLight.strong,
-                  fontVariantNumeric: 'tabular-nums',
-                  textDecoration:     b.status === 'COMPLETED' ? 'line-through' : 'none',
-                }}>
-                  {b.time}
-                </span>
-
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{
-                    display:    'flex',
-                    alignItems: 'center',
-                    gap:        5,
-                    minWidth:   0,
-                  }}>
-                    <span style={{
-                      fontSize:     13.5,
-                      fontWeight:   typography.weight.semibold,
-                      color:        dim ? inkLight.label : inkLight.strong,
-                      overflow:     'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace:   'nowrap',
-                      minWidth:     0,
-                    }}>
+        <>
+          <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+            {shown.map(b => {
+              const isNext = b.id === nextId
+              const done = b.status === 'COMPLETED'
+              return (
+                <li key={b.id} className={`vg-row${b.isPast ? ' vg-past' : ''}`}>
+                  <span className="vg-num vg-time">{b.time}</span>
+                  <span aria-hidden className="vg-bar" style={{ background: b.serviceColor ?? VG.CMP }} />
+                  <span className="vg-who">
+                    <b>
                       {b.client}
-                    </span>
-
-                    {b.isOnline && (
-                      <span style={{
-                        display:       'inline-flex',
-                        alignItems:    'center',
-                        gap:           3,
-                        flexShrink:    0,
-                        fontSize:      9.5,
-                        fontWeight:    typography.weight.bold,
-                        background:    'rgba(124,58,237,0.10)',
-                        color:         '#6D28D9',
-                        padding:       '2px 6px',
-                        borderRadius:  5,
-                        letterSpacing: '.03em',
-                        textTransform: 'uppercase',
-                      }}>
-                        <Rocket size={9} strokeWidth={2.2} />
-                        online
-                      </span>
-                    )}
+                      {b.isOnline && (
+                        <span className="vg-pill" style={{ marginLeft: 6, fontSize: 11, padding: '1px 7px', background: '#f5f3ff', color: '#6d28d9', display: 'inline-flex', verticalAlign: 'middle' }}>link</span>
+                      )}
+                    </b>
+                    <span>{b.service}{b.professional ? ` · ${b.professional}` : ''}</span>
                   </span>
-
-                  <span style={{
-                    display:      'block',
-                    fontSize:     11.5,
-                    color:        inkLight.label,
-                    overflow:     'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace:   'nowrap',
-                    marginTop:    1,
-                  }}>
-                    {b.service}
-                    {b.professional ? ` · ${b.professional}` : ''}
-                  </span>
-                </span>
-
-                {b.status === 'COMPLETED' && (
-                  <span style={{
-                    flexShrink:    0,
-                    fontSize:      9.5,
-                    fontWeight:    typography.weight.bold,
-                    padding:       '2px 6px',
-                    borderRadius:  5,
-                    background:    inkLight.ok.bg,
-                    color:         inkLight.ok.text,
-                    textTransform: 'uppercase',
-                    letterSpacing: '.04em',
-                  }}>
-                    Feito
-                  </span>
-                )}
-              </div>
-            )
-          })}
-
-          {hidden > 0 && (
-            <div style={{
-              paddingLeft: 6,
-              paddingTop:  6,
-              fontSize:    12,
-              color:       inkLight.label,
-            }}>
-              + {hidden} {plural(hidden, 'atendimento', 'atendimentos')} depois
-            </div>
-          )}
-        </div>
+                  {isNext ? (
+                    <span className="vg-pill" style={{ background: VG.GREEN_BG, color: VG.GREEN_INK, flexShrink: 0 }}>Próximo</span>
+                  ) : done ? (
+                    <span className="vg-pill" style={{ background: VG.TRACK, color: VG.MUTED, flexShrink: 0 }}>Feito</span>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+          <div style={{ fontSize: 13, color: VG.FAINT, marginTop: 4 }}>{tail}</div>
+        </>
       )}
-    </div>
+    </section>
   )
 }

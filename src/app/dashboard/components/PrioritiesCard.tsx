@@ -28,7 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 
-import { colors, typography, radius, shadows, glassCard, inkLight } from '@/shared/theme'
+import { typography, radius, inkLight } from '@/shared/theme'
 import { DashboardAlerts, DashboardFiscal } from '@/features/dashboard/types'
 import { fmtBRL } from '@/features/dashboard/utils/format'
 import type {
@@ -43,12 +43,15 @@ const DISPLAY_FONT = `'Space Grotesk', ${typography.fontFamily}`
 
 /** Trilho de cor por tipo de pendencia. Dinheiro roxo, estoque ambar,
  *  agenda azul, configuracao vermelho (a cor da marca puxa o onboarding). */
+// @eligi:vg-a-prio - direcao A (dez/2026): linha com fundo tingido, sem trilho
+// lateral. Dinheiro e estoque ambar (pedem acao), agenda azul, nota fiscal
+// verde-azulado, configuracao grafite (o vermelho fica so na acao principal).
 const RAIL = {
-  money:     { rail: 'linear-gradient(180deg,#7C3AED,#5b21b6)', bg: 'rgba(124,58,237,0.10)', fg: '#6D28D9' },
-  stock:     { rail: 'linear-gradient(180deg,#f59e0b,#b45309)', bg: inkLight.warn.bg,        fg: inkLight.warn.text },
-  agenda:    { rail: 'linear-gradient(180deg,#3b82f6,#2563eb)', bg: inkLight.info.bg,        fg: inkLight.info.text },
-  setup:     { rail: colors.red.gradient,                       bg: 'rgba(220,38,38,0.09)',  fg: colors.red.DEFAULT },
-  fiscal:    { rail: 'linear-gradient(180deg,#0d9488,#0f766e)', bg: 'rgba(13,148,136,0.10)', fg: '#0f766e' },
+  money:     { bg: '#fffbeb',              fg: '#b45309' },
+  stock:     { bg: inkLight.warn.bg,       fg: inkLight.warn.text },
+  agenda:    { bg: inkLight.info.bg,       fg: inkLight.info.text },
+  setup:     { bg: '#f5f5f7',              fg: '#111114' },
+  fiscal:    { bg: 'rgba(13,148,136,0.08)', fg: '#0f766e' },
 } as const
 
 type RailTone = typeof RAIL[keyof typeof RAIL]
@@ -86,30 +89,16 @@ function PriorityRow({
       style={{
         position:     'relative',
         overflow:     'hidden',
-        background:   '#fff',
-        border:       `0.5px solid ${colors.gray.border}`,
-        borderRadius: radius.xl,
-        boxShadow:    shadows.sm,
+        background:   tone.bg,
+        borderRadius: 14,
       }}
     >
-      <span
-        aria-hidden
-        style={{
-          position:     'absolute',
-          left:         0,
-          top:          0,
-          bottom:       0,
-          width:        4,
-          background:   tone.rail,
-          borderRadius: '0 4px 4px 0',
-        }}
-      />
 
       <div style={{
         display:    'flex',
         alignItems: 'center',
         gap:        12,
-        padding:    '13px 14px 13px 18px',
+        padding:    '12px 12px 12px 12px',
       }}>
         <span style={{
           display:      'grid',
@@ -117,8 +106,8 @@ function PriorityRow({
           width:        40,
           height:       40,
           flexShrink:   0,
-          borderRadius: radius.md,
-          background:   tone.bg,
+          borderRadius: 10,
+          background:   '#fff',
         }}>
           <Icon size={18} color={tone.fg} strokeWidth={2.1} />
         </span>
@@ -159,16 +148,17 @@ function PriorityRow({
             fontSize:                12.5,
             fontWeight:              typography.weight.bold,
             color:                   tone.fg,
-            background:              tone.bg,
+            background:              'transparent',
             border:                  'none',
             borderRadius:            radius.full,
-            padding:                 '9px 14px',
+            minHeight:               44,
+            padding:                 '0 6px',
             cursor:                  'pointer',
             whiteSpace:              'nowrap',
             WebkitTapHighlightColor: 'transparent',
           }}
         >
-          {actionLabel}
+          {actionLabel} ›
         </button>
       </div>
 
@@ -223,21 +213,23 @@ export default function PrioritiesCard({
 
   return (
     <div style={{
-      ...glassCard,
-      borderRadius: radius['2xl'],
-      padding:      14,
+      background:   '#fff',
+      border:       '0.5px solid rgba(17,17,20,.07)',
+      borderRadius: 18,
+      boxShadow:    '0 4px 20px rgba(17,17,20,.05)',
+      padding:      16,
       fontFamily:   typography.fontFamily,
     }}>
       <style>{`
         .eligi-prio { transition: box-shadow .18s ease, transform .18s cubic-bezier(0.34,1.56,0.64,1); }
         .eligi-prio-btn { transition: filter .15s ease; }
         @media (hover: hover) {
-          .eligi-prio:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+          .eligi-prio:hover { filter: brightness(0.985); }
           .eligi-prio-btn:hover { filter: brightness(0.94); }
         }
         @media (prefers-reduced-motion: reduce) {
           .eligi-prio, .eligi-prio-btn { transition: none; }
-          .eligi-prio:hover { box-shadow: none; }
+          .eligi-prio:hover { filter: none; }
         }
       `}</style>
 
@@ -249,11 +241,11 @@ export default function PrioritiesCard({
         padding:      '2px 4px 12px',
       }}>
         <span style={{
+          fontFamily:    typography.fontFamilyMono,
           fontSize:      11,
-          fontWeight:    typography.weight.bold,
-          letterSpacing: '.13em',
+          letterSpacing: '.08em',
           textTransform: 'uppercase',
-          color:         inkLight.label,
+          color:         '#6b6b73',
         }}>
           {total === 0 ? 'Tudo em ordem' : 'Precisa de você'}
         </span>
@@ -376,7 +368,7 @@ export default function PrioritiesCard({
                     display:      'block',
                     height:       '100%',
                     width:        `${data.progress}%`,
-                    background:   colors.red.DEFAULT,
+                    background:   '#111114',
                     borderRadius: radius.full,
                     transition:   'width 0.4s ease',
                   }} />

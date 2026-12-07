@@ -32,6 +32,8 @@ export interface DashboardKPIs {
 export interface RevenueChartPoint {
   label: string
   value: number
+  /** @eligi:dash-chart-prev — periodo anterior no mesmo grupo (back novo). */
+  prev?: number
 }
 
 export interface TopProfessional {
