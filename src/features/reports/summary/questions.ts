@@ -18,6 +18,8 @@ export interface Question {
   /** centavos em corpo menor (so dinheiro) */
   cents?: string
   sub: string
+  /** numero grande em vermelho (ex.: sobrou negativo) */
+  bad?: boolean
   delta: Delta | null
   /** uma frase do que aconteceu, para o Resumo */
   say: string
@@ -121,7 +123,8 @@ export function buildQuestions(s: SummaryData): Question[] {
       id: 'sobrou',
       q: 'Sobrou dinheiro?',
       big: brl0(so.sobrou.value),
-      sub: `margem de ${so.margem.value}%`,
+      bad: so.sobrou.value < 0,
+      sub: so.sobrou.value < 0 ? `saiu mais do que entrou · margem ${so.margem.value}%` : `margem de ${so.margem.value}%`,
       delta: has ? pctDelta(so.sobrou.pct[0]) : null,
       say: `Entraram ${brl0(so.entrou.value)} no caixa e saíram ${brl0(so.comissoes.value + so.despesas.value)} entre comissões e despesas.`,
       rows: [
@@ -150,14 +153,16 @@ export function buildQuestions(s: SummaryData): Question[] {
       q: 'Quem atendeu mais?',
       big: ok ? top.nome.split(' ')[0] : 'Ninguém ainda',
       sub: ok
-        ? `${brl0(top.receita.value)} · ${int(top.atendimentos.value)} atendimentos${top.ocupacao != null ? ` · ${top.ocupacao}% ocupado` : ''}`
+        ? `${brl0(top.receita.value)} · ${int(top.atendimentos.value)} atendimentos${top.ocupacao != null ? ` · agenda ${top.ocupacao}% ocupada` : ''}`
         : 'sem atendimentos no período',
       delta: ok && has ? pctDelta(top.receita.pct[0]) : null,
-      say: ok ? `${top.nome} trouxe ${brl0(top.receita.value)} no período.` : 'Nenhum atendimento no período.',
+      say: ok
+        ? `${top.nome} trouxe ${brl0(top.receita.value)} no período. Ocupado = horas com cliente marcado (falta conta) dividido pelas horas de trabalho, até agora.`
+        : 'Nenhum atendimento no período.',
       rows: s.equipe.map((e) => ({
         label: e.nome + (e.ativo ? '' : ' (saiu)'),
         value: brl0(e.receita.value),
-        note: `${int(e.atendimentos.value)} atend.${e.ocupacao != null ? ` · ${e.ocupacao}% ocupado` : ''}`,
+        note: equipeNote(e), // @eligi:rptf-ocupacao-agora
       })),
       cmp: s.equipe.slice(0, 8).map((e) => cmpRow(e.nome.split(' ')[0], e.receita, brl0)),
       empty: !ok,
@@ -308,6 +313,14 @@ export function buildQuestions(s: SummaryData): Question[] {
   }
 
   return out
+}
+
+/** "12 atend. · 40% ocupado até agora · 35% já marcado do que falta". */
+function equipeNote(e: SummaryData['equipe'][number]): string {
+  const parts = [`${int(e.atendimentos.value)} atend.`]
+  if (e.ocupacao != null) parts.push(`${e.ocupacao}% ocupado até agora`)
+  if (e.marcadoAFrente != null) parts.push(`${e.marcadoAFrente}% já marcado do que falta`)
+  return parts.join(' · ')
 }
 
 function cap(s: string) {

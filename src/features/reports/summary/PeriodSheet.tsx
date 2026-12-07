@@ -56,7 +56,7 @@ export default function PeriodSheet({ value, onApply, onClose }: Props) {
           : p.gran === 'day' ? 'Dia anterior' : 'Período anterior'
   const year = Number(p.from.slice(0, 4))
   const OPTS: { id: CompareMode; label: string; sub: string }[] = [
-    { id: 'previous', label: prevLabel, sub: compareText({ ...p, compare: 'previous' }).replace('× ', '') },
+    { id: 'previous', label: prevLabel, sub: compareText({ ...p, compare: 'previous' }).replace('vs ', '') },
     { id: 'lastYear', label: 'Mesmo período do ano passado', sub: rangeTitle(dayjs(p.from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(p.to).subtract(1, 'year').format('YYYY-MM-DD')) },
     { id: 'years', label: 'Vários anos lado a lado', sub: Array.from({ length: p.years }, (_, i) => String(year - i - 1)).join(' · ') },
     { id: 'custom', label: 'Escolher outro período', sub: p.cmpFrom && p.cmpTo ? rangeTitle(p.cmpFrom, p.cmpTo) : 'qualquer data do histórico' },

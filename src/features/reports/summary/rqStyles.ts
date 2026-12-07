@@ -3,6 +3,7 @@
 // .rq = pagina (dentro do <main>), .rqw = janelas por portal no <body>.
 // Layout por @media, nunca isMobile. Vermelho so no foco de teclado.
 import { typography } from '@/shared/theme'
+import { brand } from '@/shared/brand.generated'
 
 const INK = '#111114'
 const MUTED = '#4b4b52'
@@ -10,7 +11,12 @@ const FAINT = '#8a8a93'
 const LINE = 'rgba(17,17,20,.07)'
 const TRACK = '#f0f0f3'
 
-export const RQ = { INK, MUTED, FAINT, LINE, TRACK, OK: '#0f6e56', BAD: '#a32d2d', WARN: '#b45309', CMP: '#9a9aa3', CMP2: '#c9c9d0' }
+// @eligi:rptf-verde - verde da escala de sucesso: so na linha do periodo atual (o "agora")
+const GREEN = brand.successScale.base
+const GREEN_INK = brand.successScale.ink
+const GREEN_BG = brand.successScale.bg
+
+export const RQ = { INK, MUTED, FAINT, LINE, TRACK, GREEN, GREEN_INK, GREEN_BG, OK: GREEN_INK, BAD: '#a32d2d', WARN: '#b45309', CMP: '#9a9aa3', CMP2: '#c9c9d0' }
 
 export const RQ_CSS = `
 :where(.rq,.rqw) *{box-sizing:border-box}
@@ -38,30 +44,53 @@ export const RQ_CSS = `
 .rq-hero .big{font-size:44px;font-weight:600;line-height:1;margin-top:8px}
 @media (max-width:640px){.rq-hero .big{font-size:36px}}
 .rq-hero .line{font-size:13px;color:${MUTED};margin-top:10px;line-height:1.4}
-.rq-chart{height:132px;min-width:0}
-@media (max-width:760px){.rq-chart{height:112px}}
+.rq-chart{height:172px;min-width:0}
+@media (max-width:760px){.rq-chart{height:150px}}
 .rq-hc{display:flex;flex-direction:column;height:100%;min-width:0}
-.rq-hc-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:${MUTED}}
-.rq-hc-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.rq-hc-legend i{display:inline-block;width:14px;height:0;border-top:2px solid ${INK}}
+.rq-hc-legend{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:${MUTED};margin-bottom:4px}
+.rq-hc-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:3px 9px;border-radius:999px;background:${TRACK}}
+.rq-hc-legend span.cur{background:${GREEN_BG};color:${GREEN_INK};font-weight:600}
+.rq-hc-legend i{display:inline-block;width:14px;height:0;border-top:2.5px solid ${GREEN}}
 .rq-hc-legend i.dash{border-top:1.5px dashed #9a9aa3}
 .rq-hc-plot{flex:1;min-height:0;display:block}
-.rq-hc-axis{display:flex;justify-content:space-between;font-size:11px;color:${FAINT}}
+.rq-hc-axis{display:flex;justify-content:space-between;font-size:11px;color:${FAINT};margin-top:2px}
+.rq-hc-axis b{color:${GREEN_INK};font-weight:600}
 .rq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
 @media (max-width:1100px){.rq-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.rq-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-.rq-q{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px 16px;min-height:132px;text-align:left;border:.5px solid ${LINE};background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(17,17,20,.04);min-width:0;transition:box-shadow .15s,transform .15s}
+.rq-q{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px 12px;min-height:168px;text-align:left;border:.5px solid ${LINE};background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(17,17,20,.04);min-width:0;transition:box-shadow .15s,transform .15s}
 .rq-q:hover,.rq-hero:hover{box-shadow:0 6px 20px rgba(17,17,20,.08)}
 @media (prefers-reduced-motion:no-preference){.rq-q:active,.rq-hero:active{transform:scale(.99)}}
-.rq-q .qq{font-size:13px;font-weight:500;color:${MUTED}}
+.rq-q .qh{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.rq-q .qi{width:30px;height:30px;border-radius:9px;background:${TRACK};display:grid;place-items:center;flex-shrink:0;color:${MUTED}}
+.rq-q .qq{font-size:14px;font-weight:600;color:${INK};line-height:1.25;min-width:0}
+.rq-q .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin-top:auto;padding-top:8px;border-top:.5px solid ${LINE};font-size:12px;color:${FAINT}}
+.rq-q .foot b{font-weight:500;color:${MUTED};display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.rq-q:hover .foot b{color:${INK}}
+.rq-q .big.bad{color:#a32d2d}
 .rq-q .big{font-size:24px;font-weight:600;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:640px){.rq-q{padding:12px 13px;min-height:118px}.rq-q .big{font-size:20px}}
-.rq-q .sub{font-size:12px;color:${MUTED};line-height:1.35;margin-top:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rq-q .qchev{display:none;margin-left:auto;color:${FAINT};flex-shrink:0}
+@media (max-width:560px){ /* @eligi:rptf-mob - uma coluna, card compacto, seta no canto */
+.rq-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.rq-q{min-height:0;padding:14px 14px 13px;gap:6px}
+.rq-q .foot{display:none}
+.rq-q .qchev{display:block}
+.rq-q .big{font-size:22px}
+.rq-q .sub{-webkit-line-clamp:3}}
+.rq-q .sub{font-size:12px;color:${MUTED};line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rq-open{font-size:12px;color:${FAINT};display:inline-flex;align-items:center;gap:2px}
 .rq-delta{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;white-space:nowrap}
-.rq-delta.ok{color:#0f6e56}
+.rq-delta.ok{color:${GREEN_INK}}
 .rq-delta.bad{color:#a32d2d}
 .rq-delta.neutral{color:${FAINT}}
+.rq-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rq-pill.ok{background:${GREEN_BG};color:${GREEN_INK}}
+.rq-pill.bad{background:#fef2f2;color:#a32d2d}
+.rq-pill.neutral{background:${TRACK};color:${MUTED}}
+.rq-pill small{font-weight:500;opacity:.8;font-size:11px}
+.rq-hint{font-size:13px;color:${MUTED};margin:4px 0 0}
+.rq-hero .qq{font-size:15px;font-weight:600;color:${INK}}
+.rq-hero .rq-open{font-size:13px;font-weight:500;color:${MUTED}}
 .rq-note{font-size:12px;color:${FAINT};margin-top:14px;line-height:1.5}
 .rq-sk{background:linear-gradient(90deg,${TRACK} 0%,#f7f7f9 50%,${TRACK} 100%);background-size:200% 100%;border-radius:10px;animation:rq-sh 1.2s linear infinite}
 @keyframes rq-sh{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -110,7 +139,7 @@ export const RQ_CSS = `
 .rqw-chip[aria-pressed=true]{background:${INK};border-color:${INK};color:#fff!important}
 .rqw-chart{height:240px;background:#fff;border:.5px solid rgba(17,17,20,.1);border-radius:14px;padding:12px 8px 4px 0}
 .rqw-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:${MUTED};margin-top:10px}
-.rqw-legend i{display:inline-block;width:14px;height:0;border-top:2px solid ${INK};vertical-align:middle;margin-right:6px}
+.rqw-legend i{display:inline-block;width:14px;height:0;border-top:2.5px solid ${GREEN};vertical-align:middle;margin-right:6px}
 .rqw-sec{font-family:${typography.fontFamilyMono};font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${FAINT};margin:18px 0 8px}
 .rqw-optw{display:flex;align-items:center;gap:8px;padding-right:12px;border-top:.5px solid ${LINE};background:#fff}
 .rqw-optw:first-child{border-top:0}

@@ -6,7 +6,6 @@
 import { useState } from 'react'
 import RqWindow, { type WinTab } from './RqWindow'
 import RevenueChart, { CMP_COLORS } from './RevenueChart'
-import { RQ } from './rqStyles'
 import { GRAIN_LABEL, allowedGrains, lastBucketIndex, rangeTitle, type Grain } from './period'
 import type { Question, QuestionId } from './questions'
 import type { SummaryData } from './types'
@@ -39,8 +38,7 @@ export default function QuestionWindow({ q, data, title, onGrain, onClose }: Pro
           <div className="rqw-big rq-num">{q.big}{q.cents && <span className="rq-cents">{q.cents}</span>}</div>
           {q.delta && (
             <div style={{ marginTop: 8 }}>
-              <span className={`rq-delta ${q.delta.tone}`}>{q.delta.text}</span>
-              <span style={{ fontSize: 12, color: RQ.FAINT }}> × {names[1]}</span>
+              <span className={`rq-pill ${q.delta.tone}`}>{q.delta.text}<small>vs {names[1]}</small></span>
             </div>
           )}
           <p className="rqw-say">{q.say}</p>
