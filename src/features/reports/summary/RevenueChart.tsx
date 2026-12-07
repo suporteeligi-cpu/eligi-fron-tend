@@ -43,7 +43,9 @@ export default function RevenueChart({ labels, current, compare, names, compact,
           <Line key={k} type="monotone" dataKey={`p${k}`} name={names[k + 1] ?? `Comparação ${k + 1}`}
             stroke={CMP_COLORS[k] ?? RQ.CMP2} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
         ))}
-        <Line type="monotone" dataKey="c0" name={names[0] ?? 'Atual'} stroke={RQ.INK} strokeWidth={2.2} dot={false} isAnimationActive={false} />
+        {/* @eligi:rptf-verde - periodo atual em verde, mais grosso que as comparacoes */}
+        <Line type="monotone" dataKey="c0" name={names[0] ?? 'Atual'} stroke={RQ.GREEN} strokeWidth={2.6} dot={false}
+          activeDot={{ r: 4, fill: RQ.GREEN, stroke: '#fff', strokeWidth: 1.5 }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   )

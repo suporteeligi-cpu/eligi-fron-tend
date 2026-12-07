@@ -135,10 +135,11 @@ export function rangeTitle(from: string, to: string, short = false): string {
   return `${a.format('DD/MM/YY')} – ${b.format('DD/MM/YY')}`
 }
 
-/** "ate dia 18", "ate 15h30" ou "" (intervalo inteiro). */
+/** "ate hoje", "ate dia 18", "ate 15h30" ou "" (intervalo inteiro). */
 export function untilText(until: string | null, from: string, to: string): string {
   if (!until) return ''
   const u = dayjs(until)
+  if (from !== to && u.format(F) === TODAY) return 'até hoje' // @eligi:rptf-ate-hoje
   if (from === to) return `até ${u.format('HH[h]mm')}`
   return `até dia ${u.format('DD')}${u.format('YYYY-MM') !== from.slice(0, 7) ? '/' + u.format('MM') : ''}`
 }
@@ -146,18 +147,18 @@ export function untilText(until: string | null, from: string, to: string): strin
 export function compareText(p: PeriodState): string {
   switch (p.compare) {
     case 'none': return 'sem comparação'
-    case 'lastYear': return '× mesmo período do ano passado'
+    case 'lastYear': return 'vs mesmo período do ano passado'
     case 'years': {
       const y = Number(p.from.slice(0, 4))
-      return '× ' + Array.from({ length: p.years }, (_, i) => String(y - i - 1)).join(', ')
+      return 'vs ' + Array.from({ length: p.years }, (_, i) => String(y - i - 1)).join(', ')
     }
-    case 'custom': return p.cmpFrom && p.cmpTo ? `× ${rangeTitle(p.cmpFrom, p.cmpTo, true)}` : '× outro período'
+    case 'custom': return p.cmpFrom && p.cmpTo ? `vs ${rangeTitle(p.cmpFrom, p.cmpTo, true)}` : 'vs outro período'
     case 'previous':
-      if (p.gran === 'month') return `× ${d(p.from).subtract(1, 'month').format('MMMM')}`
-      if (p.gran === 'year') return `× ${Number(p.from.slice(0, 4)) - 1}`
-      if (p.gran === 'week') return '× semana anterior'
-      if (p.gran === 'day') return '× dia anterior'
-      return '× período anterior'
+      if (p.gran === 'month') return `vs ${d(p.from).subtract(1, 'month').format('MMMM')}`
+      if (p.gran === 'year') return `vs ${Number(p.from.slice(0, 4)) - 1}`
+      if (p.gran === 'week') return 'vs semana anterior'
+      if (p.gran === 'day') return 'vs dia anterior'
+      return 'vs período anterior'
   }
 }
 

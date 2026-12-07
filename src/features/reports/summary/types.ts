@@ -26,7 +26,10 @@ export interface EquipeRow {
   receita: Metric
   comissao: number
   atendimentos: Metric
+  /** ate agora (falta conta como ocupado) */
   ocupacao: number | null
+  /** periodo em andamento: ja marcado do que falta, %. Ausente no back antigo. */
+  marcadoAFrente?: number | null
 }
 
 export interface VendeRow { nome: string; tipo: 'SERVICE' | 'PRODUCT'; quantidade: Metric; valor: Metric }
