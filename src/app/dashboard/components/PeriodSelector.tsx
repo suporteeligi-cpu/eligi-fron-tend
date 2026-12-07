@@ -2,7 +2,7 @@
 // src/app/dashboard/components/PeriodSelector.tsx
 
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, Calendar } from 'lucide-react'
+import { ChevronDown, Calendar, Check } from 'lucide-react'
 import { colors, typography, radius } from '@/shared/theme'
 import { DashboardPeriod } from '@/features/dashboard/types'
 import { periodLabel } from '@/features/dashboard/utils/format'
@@ -23,13 +23,21 @@ export default function PeriodSelector({ value, onChange }: Props) {
     function handler(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', handler)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [open])
 
   return (
     <div ref={ref} style={{ position: 'relative', fontFamily: typography.fontFamily }}>
       <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         style={{
           display: 'flex', alignItems: 'center', gap: 6,
@@ -52,27 +60,37 @@ export default function PeriodSelector({ value, onChange }: Props) {
       </button>
 
       {open && (
-        <div style={{
+        // @eligi:vg-periodo-menu: abre para a direita, alinhado ao botão (antes saía da tela no celular)
+        <div role="listbox" style={{
           position: 'absolute',
-          top: 'calc(100% + 4px)',
-          right: 0,
-          minWidth: 160,
+          top: 'calc(100% + 6px)',
+          left: 0,
+          minWidth: '100%',
+          width: 'max-content',
+          maxWidth: 'calc(100vw - 32px)',
+          padding: 4,
           background: '#fff',
           border: `1px solid ${colors.gray.border}`,
-          borderRadius: radius.sm,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+          borderRadius: radius.md,
+          boxShadow: '0 12px 32px rgba(17,17,20,0.12)',
           zIndex: 100,
-          overflow: 'hidden',
         }}>
           {OPTIONS.map(p => (
             <button
               key={p}
+              type="button"
+              role="option"
+              aria-selected={value === p}
               onClick={() => { onChange(p); setOpen(false) }}
               style={{
-                display: 'block',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
                 width: '100%',
                 minHeight: 44,
-                padding: '0 14px',
+                padding: '0 12px',
+                borderRadius: 8,
                 background: value === p ? '#f0f0f3' : 'transparent',
                 color: value === p ? '#111114' : typography.color.primary,
                 border: 'none',
@@ -85,6 +103,7 @@ export default function PeriodSelector({ value, onChange }: Props) {
               }}
             >
               {periodLabel(p)}
+              {value === p && <Check size={16} color="#111114" strokeWidth={2.4} />}
             </button>
           ))}
         </div>
