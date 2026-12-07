@@ -1,196 +1,54 @@
 'use client'
 // src/app/dashboard/components/TopProfessionalsCard.tsx
-// @eligi:top-pros-glass
-// Ranking de receita por profissional.
-//
-// v2 (fatia 4): sai do card branco com borda propria e passa a usar glassCard
-// + inkLight, como o resto da Visao geral. Era o ultimo componente do painel
-// ainda no token antigo — a borda vermelha a esquerda aparecia em alguns cards
-// e nao em outros, sem criterio.
-//
-// v3: exibe TopProfessional.avatarUrl atraves do <ProfAvatar> da agenda. A
-// decisao <img> x next/image ja estava tomada la (<img> com disable pontual do
-// lint); manter duas respostas para a mesma pergunta era o problema real.
-// O anel de podio e o badge de posicao ficam no span externo - o ProfAvatar
-// desenha so' o miolo (foto, cor solida ou iniciais).
+// @eligi:vg-a-equipe - "Quem mais vendeu" da Visao geral, direcao A (dez/2026).
+// Barra verde no primeiro, verde claro nos outros (mesmo verde do grafico).
+// Saiu o podio ouro/prata/bronze: tres cores a mais competindo na tela.
+// Mantem a foto real pelo <ProfAvatar> da agenda (decisao <img> ja tomada la).
 
-import { Trophy } from 'lucide-react'
-import { colors, typography, radius, shadows, glassCard, inkLight } from '@/shared/theme'
 import ProfAvatar from '@/features/agenda/components/shared/ProfAvatar'
-import { TopProfessional } from '@/features/dashboard/types'
+import type { DashboardPeriod, TopProfessional } from '@/features/dashboard/types'
 import { fmtBRL } from '@/features/dashboard/utils/format'
+import { VG } from '../vgStyles'
 
-const DISPLAY_FONT = `'Space Grotesk', ${typography.fontFamily}`
-
-/** Ouro, prata, bronze — depois disso, neutro. */
-const PODIUM = ['#f59e0b', '#94a3b8', '#c2703a'] as const
-const BAR    = [
-  'linear-gradient(90deg,#f59e0b,#d97706)',
-  'linear-gradient(90deg,#94a3b8,#64748b)',
-  'linear-gradient(90deg,#c2703a,#9a5528)',
-] as const
+const TITLE: Record<DashboardPeriod, string> = {
+  today: 'Quem mais vendeu hoje',
+  '7d':  'Quem mais vendeu em 7 dias',
+  '30d': 'Quem mais vendeu em 30 dias',
+}
 
 interface Props {
   professionals: TopProfessional[]
+  period:        DashboardPeriod
 }
 
-export default function TopProfessionalsCard({ professionals }: Props) {
-  const maxRevenue = Math.max(1, ...professionals.map(p => p.revenue))
+export default function TopProfessionalsCard({ professionals, period }: Props) {
+  const max = Math.max(1, ...professionals.map(p => p.revenue))
 
   return (
-    <div style={{
-      ...glassCard,
-      borderRadius:  radius['2xl'],
-      boxShadow:     shadows.sm,
-      padding:       '16px 18px',
-      fontFamily:    typography.fontFamily,
-      display:       'flex',
-      flexDirection: 'column',
-      gap:           12,
-    }}>
-      {/* cabecalho */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{
-          display:      'grid',
-          placeItems:   'center',
-          width:        32,
-          height:       32,
-          flexShrink:   0,
-          borderRadius: radius.sm,
-          background:   inkLight.warn.bg,
-        }}>
-          <Trophy size={15} color={inkLight.warn.text} strokeWidth={2.2} />
-        </span>
-
-        <span style={{
-          fontSize:      10.5,
-          fontWeight:    typography.weight.bold,
-          color:         inkLight.label,
-          textTransform: 'uppercase',
-          letterSpacing: '.12em',
-        }}>
-          Top profissionais · receita
-        </span>
-      </div>
-
+    <section className="vg-card" style={{ padding: '16px 20px' }} aria-labelledby="vg-top-t">
+      <div className="vg-eye" id="vg-top-t">{TITLE[period]}</div>
       {professionals.length === 0 ? (
-        <div style={{
-          padding:   '24px 8px',
-          textAlign: 'center',
-          color:     inkLight.label,
-          fontSize:  typography.scale.sm,
-        }}>
-          Nenhum atendimento no período
-        </div>
+        <p style={{ margin: '14px 0 6px', fontSize: 14, color: VG.FAINT }}>
+          Ninguém fechou venda {period === 'today' ? 'hoje' : 'no período'} ainda.
+        </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {professionals.map((p, idx) => {
-            const pct     = (p.revenue / maxRevenue) * 100
-            const podium  = idx < PODIUM.length ? PODIUM[idx] : colors.gray.borderMd
-            const barFill = idx < BAR.length ? BAR[idx] : colors.red.gradient
-
-            return (
-              <div
-                key={p.professionalId}
-                style={{ display: 'flex', alignItems: 'center', gap: 11 }}
-              >
-                {/* avatar com anel de podio */}
-                <span style={{
-                  position:     'relative',
-                  flexShrink:   0,
-                  width:        36,
-                  height:       36,
-                  borderRadius: '50%',
-                  display:      'grid',
-                  placeItems:   'center',
-                  boxShadow:    idx < PODIUM.length ? `0 0 0 2px ${podium}` : 'none',
-                }}>
-                  <ProfAvatar name={p.name} avatarUrl={p.avatarUrl ?? undefined} size={36} />
-
-                  <span style={{
-                    position:      'absolute',
-                    bottom:        -3,
-                    right:         -3,
-                    width:         16,
-                    height:        16,
-                    borderRadius:  '50%',
-                    background:    podium,
-                    color:         '#fff',
-                    fontSize:      9,
-                    fontWeight:    typography.weight.bold,
-                    display:       'grid',
-                    placeItems:    'center',
-                    border:        '1.5px solid #fff',
-                  }}>
-                    {idx + 1}
-                  </span>
+        <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {professionals.map((p, i) => (
+            <li key={p.professionalId} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <ProfAvatar name={p.name} avatarUrl={p.avatarUrl ?? 'color:#4b4b52'} size={32} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 14 }}>
+                  <b style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{p.name}</b>
+                  <span className="vg-num" style={{ fontWeight: 600, flexShrink: 0 }}>{fmtBRL(p.revenue)}</span>
                 </span>
-
-                {/* nome + barra */}
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{
-                    display:        'flex',
-                    alignItems:     'baseline',
-                    justifyContent: 'space-between',
-                    gap:            8,
-                    marginBottom:   5,
-                  }}>
-                    <span style={{
-                      fontSize:     13.5,
-                      fontWeight:   typography.weight.semibold,
-                      color:        inkLight.strong,
-                      overflow:     'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace:   'nowrap',
-                      minWidth:     0,
-                    }}>
-                      {p.name}
-                    </span>
-
-                    <span style={{
-                      flexShrink:         0,
-                      fontFamily:         DISPLAY_FONT,
-                      fontSize:           13.5,
-                      fontWeight:         typography.weight.bold,
-                      color:              inkLight.strong,
-                      fontVariantNumeric: 'tabular-nums',
-                      letterSpacing:      '-.01em',
-                    }}>
-                      {fmtBRL(p.revenue)}
-                    </span>
-                  </span>
-
-                  <span style={{
-                    display:      'block',
-                    height:       6,
-                    background:   'rgba(0,0,0,0.06)',
-                    borderRadius: radius.full,
-                    overflow:     'hidden',
-                  }}>
-                    <span style={{
-                      display:      'block',
-                      width:        `${pct}%`,
-                      height:       '100%',
-                      background:   barFill,
-                      borderRadius: radius.full,
-                      transition:   'width 0.6s cubic-bezier(0.22,1,0.36,1)',
-                    }} />
-                  </span>
-
-                  <span style={{
-                    display:   'block',
-                    marginTop: 4,
-                    fontSize:  11,
-                    color:     inkLight.label,
-                  }}>
-                    {p.itemsCount} {p.itemsCount === 1 ? 'atendimento' : 'atendimentos'}
-                  </span>
+                <span aria-hidden style={{ display: 'block', height: 6, borderRadius: 3, background: VG.TRACK, marginTop: 6, overflow: 'hidden' }}>
+                  <span style={{ display: 'block', height: '100%', width: `${Math.max(4, (p.revenue / max) * 100)}%`, borderRadius: 3, background: i === 0 ? VG.GREEN : VG.GREEN_SOFT }} />
                 </span>
-              </div>
-            )
-          })}
-        </div>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+    </section>
   )
 }
