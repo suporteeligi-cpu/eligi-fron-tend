@@ -1,8 +1,8 @@
 // src/features/fiscal/components/FiscalModule.tsx
 'use client'
 
-import { ReceiptText } from 'lucide-react'
-import { colors, inkLight } from '@/shared/theme'
+import { inkLight } from '@/shared/theme'
+import { font } from '../ui'
 import { useFiscal } from '../hooks/useFiscal'
 import FiscalPaywall from './FiscalPaywall'
 import FiscalCentral from './FiscalCentral'
@@ -25,38 +25,21 @@ export default function FiscalModule() {
   .fis-card-pad{padding:18px 16px}
   .fis-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .fis-mo{font-size:9px!important;letter-spacing:0!important}
-  .fis-nfrow{padding:14px 16px!important;gap:12px!important}
-  .fis-nfactions{opacity:1!important}
 }
 `}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 13, marginBottom: 20 }}>
-        <div
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 13,
-            background: colors.red.gradient,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 3px 10px rgba(220,38,38,0.22)',
-            flexShrink: 0,
-          }}
-        >
-          <ReceiptText size={21} color="#fff" />
-        </div>
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: inkLight.strong, margin: 0, lineHeight: 1.15 }}>
-            Notas Fiscais
-          </h1>
-          <p style={{ fontSize: 13, color: inkLight.label, margin: '2px 0 0' }}>
-            Emissão de NFS-e no padrão nacional
-          </p>
-        </div>
+      {/* @eligi:fis-head-v2 — sem o ícone vermelho: o vermelho é só sinal de recusa */}
+      <div style={{ marginBottom: 16 }}>
+        <h1 style={{ fontFamily: font.display, fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', color: '#111114', margin: 0, lineHeight: 1.1 }}>
+          Notas Fiscais
+        </h1>
+        <p style={{ fontSize: 13.5, color: '#4b4b52', margin: '4px 0 0' }}>NFS-e no padrão nacional</p>
       </div>
 
       {loading && (
-        <div style={{ padding: 60, textAlign: 'center', color: inkLight.faint, fontSize: 14 }}>Carregando…</div>
+        <div aria-busy="true" style={{ display: 'grid', gap: 12 }}>
+          <div style={{ height: 180, borderRadius: 20, background: '#ececf0' }} />
+          <div style={{ height: 320, borderRadius: 20, background: '#ececf0' }} />
+        </div>
       )}
 
       {!loading && error && (
@@ -78,6 +61,7 @@ export default function FiscalModule() {
               border: 'none',
               color: inkLight.strong,
               textDecoration: 'underline',
+              minHeight: 44,
               cursor: 'pointer',
               fontSize: 13.5,
               fontFamily: 'inherit',

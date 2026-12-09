@@ -1,12 +1,15 @@
-// src/features/fiscal/components/NfseMasterSwitch.tsx
 'use client'
+// @eligi:fis-master-v2 — liga/desliga da emissão automática. Confirmação na
+// própria tela (FisConfirm), sem window.confirm e sem botão vermelho:
+// ligar é verde (algo bom), desligar é preto.
 
 import { useState } from 'react'
 import { Power, ShieldCheck, TriangleAlert } from 'lucide-react'
 import api from '@/shared/lib/apiClient'
-import { colors, glassCard, inkLight, radius } from '@/shared/theme'
 import type { NfseEmissionState } from '../types'
 import { apiErrorMessage } from '../utils'
+import { btnGood, btnLight, fill, font, pill } from '../ui'
+import FisConfirm from './FisConfirm'
 
 interface Props {
   state: NfseEmissionState
@@ -16,133 +19,91 @@ interface Props {
 export default function NfseMasterSwitch({ state, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
+  const [asking, setAsking] = useState(false)
   const real = state.ambienteProducao
+  const proximo = !state.ativa
 
-  const toggle = () => {
-    if (busy) return
-    const proximo = !state.ativa
-
-    if (proximo) {
-      const aviso = real
-        ? 'Ativar a emissão automática de notas fiscais?\n\n' +
-          '• Toda venda com serviço fechada no caixa vai gerar uma NFS-e VÁLIDA, ' +
-          'por qualquer pessoa da sua equipe.\n' +
-          '• Nota emitida por engano só se cancela junto à prefeitura, com processo ' +
-          'e concordância do cliente.\n\n' +
-          'Você é o responsável por esta ativação. Confirma?'
-        : 'Ativar a emissão automática de notas?\n\n' +
-          'Toda venda com serviço vai gerar nota. (Sua conta ainda está em modo de teste — ' +
-          'as notas não têm validade fiscal.)'
-      if (!window.confirm(aviso)) return
-    } else {
-      if (
-        !window.confirm(
-          'Desativar a emissão de notas fiscais?\n\n' +
-            'Nenhuma venda vai gerar nota até você ativar de novo. ' +
-            'Lembre que a emissão pode ser obrigatória no seu município.',
-        )
-      )
-        return
-    }
-
+  const apply = () => {
     setBusy(true)
     setError(null)
     api
       .put('/fiscal/emission-state', { ativa: proximo })
-      .then(() => onChanged())
+      .then(() => {
+        setAsking(false)
+        onChanged()
+      })
       .catch((err: unknown) => setError(apiErrorMessage(err)))
       .finally(() => setBusy(false))
   }
 
-  const tone = state.ativa ? inkLight.ok : inkLight.neutral
-
   return (
     <div
       style={{
-        ...glassCard,
-        padding: 20,
-        marginBottom: 14,
-        border: `1px solid ${state.ativa ? inkLight.ok.border : 'rgba(0,0,0,0.08)'}`,
-        background: state.ativa ? inkLight.ok.bg : 'rgba(255,255,255,0.72)',
+        background: state.ativa ? pill.ok.background : '#fff',
+        border: `1px solid ${state.ativa ? '#bbf7d0' : fill.line}`,
+        borderRadius: 20,
+        padding: '14px 18px',
+        marginBottom: 16,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div
           style={{
-            width: 42,
-            height: 42,
-            borderRadius: 13,
-            background: state.ativa ? colors.red.gradient : 'rgba(0,0,0,0.06)',
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            background: state.ativa ? '#15803d' : '#f1f1f4',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
           }}
         >
-          <Power size={20} color={state.ativa ? '#fff' : inkLight.faint} />
+          <Power size={19} color={state.ativa ? '#fff' : '#6b6b73'} aria-hidden="true" />
         </div>
-
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: inkLight.strong }}>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ fontFamily: font.display, fontSize: 16, fontWeight: 700, color: '#111114' }}>
             {state.ativa ? 'Emissão automática ligada' : 'Emissão automática desligada'}
           </div>
-          <div style={{ fontSize: 12.5, color: inkLight.label, lineHeight: 1.5, marginTop: 2 }}>
-            {state.ativa
-              ? 'Toda venda com serviço fechada no caixa gera uma nota — por qualquer pessoa da equipe.'
-              : 'Nenhuma venda gera nota enquanto estiver desligado.'}
+          <div style={{ fontSize: 13, color: '#4b4b52', lineHeight: 1.45, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+            {real ? <ShieldCheck size={14} color="#0f6e56" aria-hidden="true" /> : <TriangleAlert size={14} color="#b45309" aria-hidden="true" />}
+            {real ? 'Notas com validade fiscal.' : 'Modo de teste: as notas não têm validade fiscal.'}
+            {state.ativa ? ' Toda venda com serviço gera nota.' : ' Nenhuma venda gera nota.'}
           </div>
         </div>
-
         <button
-          onClick={toggle}
+          onClick={() => setAsking(true)}
           disabled={busy}
-          style={{
-            background: state.ativa ? 'transparent' : colors.red.gradient,
-            border: state.ativa ? `1px solid ${colors.gray.borderMd}` : 'none',
-            color: state.ativa ? inkLight.strong : '#fff',
-            fontSize: 13.5,
-            fontWeight: 700,
-            fontFamily: 'inherit',
-            padding: '11px 22px',
-            borderRadius: radius.md,
-            cursor: busy ? 'wait' : 'pointer',
-            opacity: busy ? 0.6 : 1,
-            whiteSpace: 'nowrap',
-          }}
+          style={state.ativa ? btnLight : btnGood}
         >
-          {busy ? '…' : state.ativa ? 'Desligar' : 'Ligar emissão'}
+          {state.ativa ? 'Desligar' : 'Ligar emissão'}
         </button>
       </div>
 
-      {/* ambiente: o lojista precisa saber se a nota vale ou é teste */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          marginTop: 12,
-          fontSize: 11.5,
-          color: real ? inkLight.ok.text : inkLight.warn.text,
-        }}
+      {error && <div style={{ fontSize: 13, color: pill.bad.color, marginTop: 10 }}>{error}</div>}
+
+      <FisConfirm
+        open={asking}
+        busy={busy}
+        tone={proximo ? 'good' : 'dark'}
+        title={proximo ? 'Ligar a emissão automática?' : 'Desligar a emissão de notas?'}
+        confirmLabel={proximo ? 'Ligar' : 'Desligar'}
+        onConfirm={apply}
+        onCancel={() => setAsking(false)}
       >
-        {real ? <ShieldCheck size={13} /> : <TriangleAlert size={13} />}
-        {real
-          ? 'As notas emitidas têm validade fiscal e ficam registradas na Receita.'
-          : 'Modo de teste: as notas geradas não têm validade fiscal.'}
-      </div>
-
-      {state.ativa && state.ativadaEm && (
-        <div style={{ fontSize: 11, color: inkLight.faint, marginTop: 4 }}>
-          Ligada em {new Date(state.ativadaEm).toLocaleString('pt-BR')}
-        </div>
-      )}
-
-      {error && (
-        <div style={{ fontSize: 12.5, color: inkLight.bad.text, marginTop: 10 }}>{error}</div>
-      )}
-
-      <div style={{ fontSize: 11, color: tone.text, marginTop: 8, opacity: 0 }} aria-hidden />
+        {proximo ? (
+          real ? (
+            <>
+              Toda venda com serviço fechada no caixa vai gerar uma NFS-e válida, por qualquer pessoa da equipe. Nota emitida por
+              engano só se cancela na prefeitura, com processo e concordância do cliente. Você é o responsável por esta ativação.
+            </>
+          ) : (
+            <>Toda venda com serviço vai gerar nota. Sua conta ainda está em modo de teste: as notas não têm validade fiscal.</>
+          )
+        ) : (
+          <>Nenhuma venda vai gerar nota até você ligar de novo. A emissão pode ser obrigatória no seu município.</>
+        )}
+      </FisConfirm>
     </div>
   )
 }
