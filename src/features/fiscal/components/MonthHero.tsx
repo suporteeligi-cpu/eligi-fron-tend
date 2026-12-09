@@ -64,7 +64,7 @@ export default function MonthHero({ summary, loading, error, month, thisMonth, o
                     <span style={{ color: delta >= 0 ? '#0f6e56' : '#b45309', fontWeight: 600 }}>
                       {delta >= 0 ? '↑' : '↓'} {Math.abs(Math.round(delta))}%
                     </span>{' '}
-                    vs mês anterior
+                    {isCurrent ? 'vs mês anterior até hoje' : 'vs mês anterior'}
                   </>
                 )}
               </div>
