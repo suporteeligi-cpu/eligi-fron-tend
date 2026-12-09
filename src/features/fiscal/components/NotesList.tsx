@@ -238,6 +238,10 @@ export default function NotesList({ month, refreshKey, onChanged }: Props) {
 .nl-bar button{min-height:42px;padding:0 14px;border-radius:10px;border:none;font:600 13.5px inherit;font-family:inherit;cursor:pointer}
 .nl-ghost{background:rgba(255,255,255,.1);color:#fff}
 .nl-ghost:disabled{color:rgba(255,255,255,.4);cursor:not-allowed}
+/* @eligi:fis-bar-acima-menu — abaixo de 1024px a barra de baixo do app cobria a barra de seleção */
+@media (max-width:1023px){
+  .nl-bar{bottom:calc(var(--bottom-nav-h,64px) + env(safe-area-inset-bottom) + 12px)}
+}
 @media (max-width:720px){
   .nl-top{padding:14px}
   .nl-search{width:100%}
