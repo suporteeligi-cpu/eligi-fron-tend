@@ -64,8 +64,11 @@ export default function FiscalCentral({ overview, onChanged }: Props) {
   const canNext = month < THIS_MONTH
 
   return (
-    <div>
+    <div className="fc-root">
       <style>{`
+/* @eligi:fis-main-span — globals.css pinta "main span" de cinza; aqui o span herda a cor do pai */
+.fc-root{color:#111114}
+.fc-root span{color:inherit}
 .fc-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .fc-step{display:flex;align-items:center;gap:6px}
 .fc-step button{width:44px;height:44px;border-radius:12px;border:1px solid ${fill.lineStrong};background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#111114}
