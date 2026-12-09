@@ -27,6 +27,7 @@ import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildSlots, computeGridRange } from '../utils/time'
 import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-ipad-import
+import { groupJoins, joinOf } from '../utils/groupJoin' // @eligi:card-a-join-import
 import {
   SLOT_STEP, MIN_CARD_H_DESKTOP, MIN_DUR, COLLAPSED_COL_W,
   TOUCH_CANCEL_PX, TAP_MOVE_MAX, LONG_PRESS_MS, VIBRATE_DRAG_MS, VIBRATE_RESIZE_MS,
@@ -131,6 +132,7 @@ export default function AgendaIPadList({
   const currentY = useCurrentTimeY(START_MIN, PX_PER_MIN, END_HOUR)
 
   const unique = useMemo(() => uniqueBookings(bookings), [bookings])
+  const joins  = useMemo(() => groupJoins(unique), [unique]) // @eligi:card-a-joins
 
   // ─── Refs DOM e estado de drag ─────────────────────────────────────────────
   const scrollRef     = useRef<HTMLDivElement>(null)
@@ -536,12 +538,12 @@ export default function AgendaIPadList({
           .ip-hour{border-top:1px solid ${colors.gray.border}}
           .ip-half{border-top:1px dashed rgba(0,0,0,0.06)}
           .ip-5{border-top:1px solid transparent}
-          .ip-rh{position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:48px; height:18px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; cursor:ns-resize; z-index:20; touch-action:none}
-          .ip-rh::after{content:''; width:28px; height:5px; background:var(--rh-base,rgba(255,255,255,0.60)); border-radius:3px; transition:all 0.15s ${EASE.smooth}}
-          .ip-rh:active::after{background:var(--rh-strong,rgba(255,255,255,0.98)); width:34px; height:6px}
+          /* @eligi:card-a-handle - aba na borda de baixo (metade fora do card): nunca sobre o texto */
+          .ip-rh{position:absolute; bottom:-5px; left:50%; transform:translateX(-50%); width:64px; height:18px; display:flex; align-items:flex-end; justify-content:center; cursor:ns-resize; z-index:20; touch-action:none}
+          .ip-rh::after{content:''; width:28px; height:7px; background:var(--rh-strong,rgba(0,0,0,0.58)); border:1.5px solid #fff; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,0.2); transition:all 0.15s ${EASE.smooth}}
+          .ip-rh:active::after{width:34px}
           @media (any-pointer: coarse){
-            .ip-rh{width:84px; height:26px}
-            .ip-rh::after{width:36px; height:6px; background:var(--rh-strong,rgba(255,255,255,0.92))}
+            .ip-rh{width:72px; height:20px}
           }
           @keyframes ip-ring{from{outline-width:0px; outline-offset:0px; opacity:0} to{outline-width:3px; outline-offset:2px; opacity:1}}
           .ip-waiting{outline:3px solid ${colors.red.DEFAULT}; outline-offset:2px; border-radius:7px; animation:ip-ring ${LONG_PRESS_MS}ms ${EASE.smooth} forwards}
@@ -762,7 +764,7 @@ export default function AgendaIPadList({
                         }} />
                       ) : (
                         <div className={isWaiting ? 'ip-waiting' : ''} style={{ width:'100%', height:'100%' }}>
-                          <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} /* @eligi:card-c-ipad-narrow */ />
+                          <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} join={joinOf(joins, b.id)} /* @eligi:card-c-ipad-narrow */ />
                         </div>
                       )}
 

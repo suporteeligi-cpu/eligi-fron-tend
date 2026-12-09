@@ -6,16 +6,18 @@
 import { memo } from 'react'
 import { AgendaBooking } from '../../types'
 import AgendaCardC from './AgendaCardC'
+import type { GroupJoin } from '../../utils/groupJoin'
 
 interface Props {
   booking:     AgendaBooking
   height:      number
   isDragging?: boolean
   narrow?:     boolean // dividindo a coluna com outro card ou bloqueio
+  join?:       GroupJoin // @eligi:card-a-join-prop - emenda com o servico vizinho do mesmo atendimento
 }
 
-function MobileBookingCard({ booking, height, isDragging = false, narrow = false }: Props) {
-  return <AgendaCardC booking={booking} height={height} narrow={narrow} variant="mobile" isDragging={isDragging} />
+function MobileBookingCard({ booking, height, isDragging = false, narrow = false, join }: Props) {
+  return <AgendaCardC booking={booking} height={height} narrow={narrow} join={join} variant="mobile" isDragging={isDragging} />
 }
 
 export default memo(MobileBookingCard)
