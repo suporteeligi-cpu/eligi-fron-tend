@@ -24,6 +24,7 @@ import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildHalfSlots, computeGridRange } from '../utils/time'
 import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-mob-import
+import { groupJoins, joinOf } from '../utils/groupJoin' // @eligi:card-a-join-import
 import {
   SLOT_STEP, MIN_CARD_H_MOBILE, MIN_DUR,
   TOUCH_CANCEL_PX, TAP_MOVE_MAX, LONG_PRESS_MS, VIBRATE_DRAG_MS, VIBRATE_RESIZE_MS,
@@ -223,6 +224,7 @@ export default function AgendaMobileList({
   const currentY   = useCurrentTimeY(START_MIN, PX_PER_MIN, END_HOUR)
 
   const unique = useMemo(() => uniqueBookings(bookings), [bookings])
+  const joins  = useMemo(() => groupJoins(unique), [unique]) // @eligi:card-a-joins
 
   // ─── Refs DOM + estado de drag ─────────────────────────────────────────────
   const vScrollRef    = useRef<HTMLDivElement>(null)
@@ -541,19 +543,23 @@ export default function AgendaMobileList({
         .m-slot{cursor:pointer; transition:background 0.1s ${EASE.smooth}}
         .m-slot:active{background:rgba(220,38,38,0.06)!important}
         .m-slot-hover{background:rgba(220,38,38,0.10)!important; border-top:2px solid ${colors.red.DEFAULT}!important}
+        /* @eligi:card-a-handle - direcao A: aba no meio da borda de baixo, o traco
+           fica sobre a borda (nunca sobre o texto). Toque so nessa aba estica;
+           o resto do card abre o atendimento ou arrasta, como antes. */
         .m-rh{
-          position:absolute; bottom:0; left:0; right:0; height:20px;
+          position:absolute; bottom:-5px; left:50%; transform:translateX(-50%);
+          width:72px; height:20px;
           display:flex; align-items:flex-end; justify-content:center;
-          padding-bottom:4px;
           z-index:25; touch-action:none;
-          border-radius:0 0 10px 10px;
         }
         .m-rh::after{
-          content:''; width:28px; height:5px;
-          background:var(--rh-base,rgba(255,255,255,0.60));
-          border-radius:3px; transition:all 0.15s ${EASE.smooth};
+          content:''; width:28px; height:7px;
+          background:var(--rh-strong,rgba(0,0,0,0.58));
+          border:1.5px solid #fff; border-radius:4px;
+          box-shadow:0 1px 3px rgba(0,0,0,0.2);
+          transition:all 0.15s ${EASE.smooth};
         }
-        .m-rh:active::after{background:var(--rh-strong,rgba(255,255,255,0.98)); width:32px; height:6px}
+        .m-rh:active::after{width:34px}
         @keyframes lp-ring{from{outline-width:0px; outline-offset:0px; opacity:0} to{outline-width:3px; outline-offset:2px; opacity:1}}
         .lp-waiting{
           outline:3px solid ${colors.red.DEFAULT};
@@ -768,7 +774,7 @@ export default function AgendaMobileList({
                     }} />
                   ) : (
                     <div className={isWaiting ? 'lp-waiting' : ''} style={{ width:'100%', height:'100%' }}>
-                      <MobileBookingCard booking={b} height={height} narrow={totalCols > 1} /* @eligi:card-c-mob-narrow */ />
+                      <MobileBookingCard booking={b} height={height} narrow={totalCols > 1} join={joinOf(joins, b.id)} /* @eligi:card-c-mob-narrow */ />
                     </div>
                   )}
 

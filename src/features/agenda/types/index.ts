@@ -37,6 +37,7 @@ export type AgendaBooking = {
   clubPastDue?:            boolean  // clube com cobranca vencida (selo de alerta)
   membershipExpired?:      boolean  // assinatura do caixa vencida (selo renovar)
   seriesId?:               string | null  // @eligi:series-fe-type — ocorrencia de agendamento recorrente
+  groupId?:                string | null  // @eligi:agenda-groupid-fe-type — mesmo atendimento (card emendado)
   extendedHours?:          'EARLY' | 'LATE' | null  // @eligi:pxh-fe-type — Modo Dezembro: antes ou depois do horario
 }
 

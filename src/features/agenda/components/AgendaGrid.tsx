@@ -26,6 +26,7 @@ import { useCardStyle }     from '@/hooks/useCardStyle'
 import { resizeHandleInk }  from '../utils/contrast'
 import { toMinutes, minutesToTime, snapToSlot, addMin, buildSlots, computeGridRange } from '../utils/time'
 import { computeOverlapLayout, computeOffHoursOverlay, cardOffHoursSegments, uniqueBookings, blockLayoutItems, clipToWindow, blockLane } from '../utils/layout' // @eligi:bg-grid-import
+import { groupJoins, joinOf } from '../utils/groupJoin' // @eligi:card-a-join-import
 import {
   SLOT_STEP, MIN_CARD_H_DESKTOP, MIN_DUR, COLLAPSED_COL_W,
   DRAG_THRESHOLD_PX, DEFAULT_START_HOUR_DESKTOP, DEFAULT_END_HOUR_DESKTOP,
@@ -162,6 +163,7 @@ export default function AgendaGrid({
   const currentY = useCurrentTimeY(START_MIN, PX_PER_MIN, END_HOUR)
 
   const unique = useMemo(() => uniqueBookings(bookings), [bookings])
+  const joins  = useMemo(() => groupJoins(unique), [unique]) // @eligi:card-a-joins
 
   // dragRef é a fonte da verdade; setDrag só pra forçar re-render visual.
   const dragRef = useRef<ActiveDrag | null>(null)
@@ -523,12 +525,14 @@ export default function AgendaGrid({
           .ag-hour{border-top:1px solid ${colors.gray.border}}
           .ag-half{border-top:1px dashed rgba(0,0,0,0.06)}
           .ag-5{border-top:1px solid transparent}
-          .ag-rh{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:28px;height:8px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;z-index:20;border-radius:0 0 7px 7px;touch-action:none}
-          .ag-rh::after{content:'';width:20px;height:4px;background:var(--rh-base,rgba(255,255,255,0.50));border-radius:2px;transition:all 0.15s ${EASE.smooth}}
-          .ag-rh:hover::after{background:var(--rh-strong,rgba(255,255,255,0.95));width:24px;height:5px;box-shadow:0 0 4px rgba(0,0,0,0.2)}
+          /* @eligi:card-a-handle - direcao A: a alca nao fica mais por cima do texto.
+             Mouse: escondida, aparece ao passar o mouse no card, como aba na borda de baixo.
+             Toque: sempre visivel, metade dentro e metade fora do card. */
+          .ag-rh{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:44px;height:12px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;z-index:20;touch-action:none;opacity:0;transition:opacity 0.12s ${EASE.smooth}}
+          .ag-rh::after{content:'';width:26px;height:6px;background:var(--rh-strong,rgba(0,0,0,0.58));border:1.5px solid #fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+          .ag-card-hover:hover .ag-rh,.ag-rh.on{opacity:1}
           @media (any-pointer: coarse){
-            .ag-rh{width:72px;height:24px;align-items:flex-end;padding-bottom:5px;box-sizing:border-box}
-            .ag-rh::after{width:34px;height:6px;background:var(--rh-strong,rgba(255,255,255,0.92))}
+            .ag-rh{opacity:1;width:64px;height:18px;bottom:-5px;align-items:flex-end}
           }
           .ag-card-hover{cursor:grab}
           .ag-card-hover:active{cursor:grabbing}
@@ -771,11 +775,11 @@ export default function AgendaGrid({
                       }}
                       onClick={e => onCardClick(e, b)}
                     >
-                      <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} /* @eligi:card-c-grid-narrow */ />
+                      <BookingCard booking={b} totalHeight={height} narrow={totalCols > 1} join={joinOf(joins, b.id)} /* @eligi:card-c-grid-narrow */ />
 
                       {(height > 18 || isThisResize) && (
                         <div
-                          className="ag-rh"
+                          className={isThisResize ? 'ag-rh on' : 'ag-rh'}
                           onPointerDown={e => onResizePointerDown(e, b, p.id, top, baseH)}
                           onPointerMove={onResizePointerMove}
                           onPointerUp={onResizePointerEnd}

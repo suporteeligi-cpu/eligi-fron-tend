@@ -12,12 +12,19 @@
 // Card dividindo a coluna (narrow) desce um nivel nos selos e tira o horario
 // antes do nome. Prioridade: alerta > pago > clube > online > resto.
 // Nada se perde: aria-label e title listam todos os selos; o clique abre o detalhe.
+// @eligi:card-a - direcao A (escolhida pelo Eli em 08/12/2026, agenda do Gilson):
+//   - selos sao a MESMA moedinha no canto em todos os tamanhos (o card cheio nao
+//     escreve mais "Pago"; o nome do selo fica no title/aria);
+//   - card curto mostra hora, primeiro nome e servico, com reticencias no servico;
+//   - servico que continua o anterior do mesmo atendimento fica emendado nele e
+//     mostra "↳ servico" no lugar do nome (ver utils/groupJoin.ts).
 import {
   AlertTriangle, Cake, RefreshCw, DollarSign, Globe, Rocket, Heart,
   ShoppingBag, Star, Repeat, StickyNote, Flame,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { inkForPastel, cardSurface } from '../../utils/contrast'
+import { inkForPastel, cardSurface, stripOf } from '../../utils/contrast'
+import type { GroupJoin } from '../../utils/groupJoin'
 import { useCardStyle } from '@/hooks/useCardStyle' // @eligi:card-variant-import
 import { typography } from '@/shared/theme'
 import { brand } from '@/shared/brand.generated'
@@ -104,31 +111,18 @@ function Coin({ seal, size, ring = false, index = 0, overlap = false }: {
   )
 }
 
-/** Etiqueta do card cheio: moedinha + texto escuro numa pilula branca. */
-function Tag({ seal }: { seal: Seal }) {
-  return (
-    <span style={{
-      height: 20, padding: '0 8px 0 2px', borderRadius: 999, background: brand.core.white,
-      border: '1px solid rgba(17,17,20,0.10)', color: brand.core.graphite,
-      fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0,
-      display: 'inline-flex', alignItems: 'center', gap: 5, boxSizing: 'border-box',
-    }}>
-      <Coin seal={seal} size={16} />{seal.label}
-    </span>
-  )
-}
-
 function More({ n, color }: { n: number; color: string }) {
   if (n <= 0) return null
   return <span style={{ fontSize: 10, fontWeight: 700, color, flexShrink: 0, marginLeft: 3 }}>+{n}</span>
 }
 
-export default function AgendaCardC({ booking, height, narrow = false, variant, isDragging = false }: {
+export default function AgendaCardC({ booking, height, narrow = false, variant, isDragging = false, join }: {
   booking:     AgendaBooking
   height:      number
   narrow?:     boolean
   variant:     CardVariant
   isDragging?: boolean
+  join?:       GroupJoin
 }) {
   const ink      = inkForPastel()
   const surface  = cardSurface(useCardStyle(), booking.serviceColor) // @eligi:card-variant-surface
@@ -136,6 +130,11 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   const seals    = buildSeals(booking)
   const stack    = seals.length > MAX_STACK ? seals.slice(0, MAX_STACK) : seals
   const hidden   = seals.length - stack.length
+  const cont     = !!join?.cont
+  // Emendar (cantos retos, sem vao) so com a coluna inteira; dividindo a coluna o
+  // vizinho pode estar em outra faixa.
+  const glueTop  = cont && !narrow && !isDragging
+  const glueNext = !!join?.joinNext && !narrow && !isDragging
 
   // Nivel pela altura; card dividindo a coluna desce um nivel so nos selos.
   const tier: 'full' | 'mid' | 'short' | 'micro' =
@@ -145,9 +144,11 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
     : tier
 
   const radius  = variant === 'mobile' ? 10 : 8
+  const r       = tier === 'micro' ? Math.min(radius, 6) : radius
   const range   = `${booking.start}–${booking.end}`
+  const first   = booking.clientName.trim().split(/\s+/)[0] || booking.clientName
   const allText = seals.map(s => s.label).join(', ')
-  const aria    = `Agendamento ${booking.clientName}, ${booking.start} às ${booking.end}${booking.serviceName ? `, ${booking.serviceName}` : ''}${isNoShow ? ', não compareceu' : ''}${allText ? `. ${allText}` : ''}`
+  const aria    = `Agendamento ${booking.clientName}, ${booking.start} às ${booking.end}${booking.serviceName ? `, ${booking.serviceName}` : ''}${cont ? ', continuação do atendimento' : ''}${isNoShow ? ', não compareceu' : ''}${allText ? `. ${allText}` : ''}`
 
   const timeStyle: React.CSSProperties = {
     fontFamily: typography.fontFamilyMono, fontSize: tier === 'micro' ? 9 : 10.5, fontWeight: 500,
@@ -160,6 +161,8 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
   const svcStyle: React.CSSProperties = {
     fontSize: 11, fontWeight: 600, color: ink.secondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
   }
+  // "↳ servico" da continuacao, na cor do servico
+  const arrow = <span aria-hidden style={{ color: stripOf(booking.serviceColor), fontWeight: 700 }}>↳ </span>
 
   const noShowTag = isNoShow && tier !== 'micro' ? (
     <span style={{ height: 16, padding: '0 6px', borderRadius: 5, background: brand.functional.error, color: brand.core.white, fontSize: 9, fontWeight: 700, letterSpacing: '0.03em', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
@@ -167,16 +170,17 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
     </span>
   ) : null
 
-  // Canto: moedinhas sobrepostas em qualquer tamanho menor que o cheio.
+  // Canto: moedinhas sobrepostas em todos os tamanhos (@eligi:card-a-coins).
   let cornerNode: React.ReactNode = null
   let cornerPad = 0
-  if (sealTier !== 'full' && stack.length > 0) {
-    const size = sealTier === 'mid' ? 16 : sealTier === 'short' ? 14 : Math.min(12, Math.max(9, height - 6))
+  if (stack.length > 0) {
+    const size = sealTier === 'full' || sealTier === 'mid' ? 16 : sealTier === 'short' ? 14 : Math.min(12, Math.max(9, height - 6))
     const step = size - Math.round(size * 0.28)
+    const topAligned = sealTier === 'full' || sealTier === 'mid'
     cornerNode = (
       <span aria-hidden style={{
         position: 'absolute', right: sealTier === 'micro' ? 3 : 6, zIndex: 3, display: 'inline-flex', alignItems: 'center',
-        ...(sealTier === 'mid' ? { top: 6 } : { top: '50%', transform: 'translateY(-50%)' }),
+        ...(topAligned ? { top: 6 } : { top: '50%', transform: 'translateY(-50%)' }),
       }}>
         {stack.map((s, i) => <Coin key={s.key} seal={s} size={size} ring={size >= 12} overlap index={i} />)}
         <More n={hidden} color={ink.secondary} />
@@ -185,6 +189,16 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
     cornerPad = size + (stack.length - 1) * step + (hidden > 0 ? 16 : 0) + 2
   }
 
+  const padTop  = tier === 'full' ? 7 : tier === 'mid' ? 5 : 0
+  const padBot  = tier === 'full' ? 6 : tier === 'mid' ? 4 : 0
+  const padLeft = (tier === 'full' || tier === 'mid' ? 10 : 9) + surface.padLeft // @eligi:card-variant-pad
+  const padRight = (tier === 'micro' ? 6 : 8) + cornerPad
+
+  // Emenda: o de cima perde os cantos de baixo e cresce 2px (cobre o vao); o de
+  // baixo perde os cantos de cima e ganha a linha tracejada na cor do servico.
+  const corners = `${glueTop ? 0 : r}px ${glueTop ? 0 : r}px ${glueNext ? 0 : r}px ${glueNext ? 0 : r}px`
+  const dashed  = `1px dashed ${stripOf(booking.serviceColor)}99`
+
   return (
     <div
       role="button"
@@ -192,20 +206,21 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
       title={allText || undefined}
       className="eligi-card-c"
       style={{
-        position: 'relative', width: '100%', height: '100%', boxSizing: 'border-box', overflow: 'hidden',
-        borderRadius: tier === 'micro' ? Math.min(radius, 6) : radius,
+        position: 'relative', width: '100%', height: glueNext ? 'calc(100% + 2px)' : '100%', boxSizing: 'border-box', overflow: 'hidden',
+        borderRadius: corners,
         background: surface.background, // @eligi:card-variant-bg
         border: surface.border,
+        ...(glueTop ? { borderTop: dashed } : null),
+        ...(glueNext ? { borderBottomWidth: 0 } : null),
         color: ink.primary, fontFamily: typography.fontFamily,
         opacity: isNoShow ? 0.6 : 1,
         display: 'flex', flexDirection: 'column',
         justifyContent: tier === 'full' || tier === 'mid' ? 'flex-start' : 'center',
-        padding: tier === 'full' ? `7px ${10 + (sealTier === 'mid' ? cornerPad : 0)}px 6px 10px` : tier === 'mid' ? `5px ${8 + cornerPad}px 4px 10px` : `0 ${8 + cornerPad}px 0 9px`,
-        paddingLeft: (tier === 'full' || tier === 'mid' ? 10 : 9) + surface.padLeft, // @eligi:card-variant-pad
+        padding: `${padTop}px ${padRight}px ${padBot}px ${padLeft}px`,
         gap: tier === 'full' ? 2 : 1,
         cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none',
         // @eligi:pxh-card-border — direcao C: card alto ganha a borda de fogo
-        boxShadow: [surface.inset, booking.extendedHours && tier === 'full' ? `inset 0 0 0 2px ${brand.extendedHours.flame}` : null, isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : '0 1px 2px rgba(17,17,20,0.05)'].filter(Boolean).join(', '), // @eligi:card-variant-shadow
+        boxShadow: [surface.inset, booking.extendedHours && tier === 'full' ? `inset 0 0 0 2px ${brand.extendedHours.flame}` : null, isDragging ? '0 14px 36px rgba(17,17,20,0.18), 0 4px 12px rgba(17,17,20,0.12)' : (glueTop || glueNext) ? null : '0 1px 2px rgba(17,17,20,0.05)'].filter(Boolean).join(', ') || 'none', // @eligi:card-variant-shadow
         transform: isDragging ? 'scale(1.04)' : undefined,
         transition: isDragging ? 'none' : 'box-shadow 0.15s ease, transform 0.12s ease',
       }}
@@ -219,17 +234,17 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
 
       {tier === 'full' && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={timeStyle}>{narrow ? booking.start : range}</span>
-            {noShowTag ?? (!narrow && booking.serviceName ? <span style={{ ...svcStyle, textAlign: 'right' }}>{booking.serviceName}</span> : null)}
+            {noShowTag}
           </div>
-          <div style={{ ...nameStyle, fontFamily: typography.fontFamilyDisplay, fontSize: narrow ? 14 : 16, lineHeight: 1.2 }}>{booking.clientName}</div>
-          {narrow && booking.serviceName && <div style={svcStyle}>{booking.serviceName}</div>}
-          {sealTier === 'full' && seals.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 'auto', paddingTop: 3, minWidth: 0, overflow: 'hidden' }}>
-              {seals.slice(0, 3).map(s => <Tag key={s.key} seal={s} />)}
-              <More n={seals.length - 3} color={ink.secondary} />
-            </div>
+          {cont ? (
+            <div style={{ ...nameStyle, fontSize: narrow ? 13 : 14, lineHeight: 1.25 }}>{arrow}{booking.serviceName}</div>
+          ) : (
+            <>
+              <div style={{ ...nameStyle, fontFamily: typography.fontFamilyDisplay, fontSize: narrow ? 14 : 16, lineHeight: 1.2 }}>{booking.clientName}</div>
+              {booking.serviceName && <div style={{ ...svcStyle, fontSize: 12 }}>{booking.serviceName}</div>}
+            </>
           )}
         </>
       )}
@@ -238,19 +253,28 @@ export default function AgendaCardC({ booking, height, narrow = false, variant, 
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={timeStyle}>{narrow ? booking.start : range}</span>
-            {noShowTag ?? (!narrow && booking.serviceName ? <span style={{ ...svcStyle, fontSize: 10.5 }}>· {booking.serviceName}</span> : null)}
+            {noShowTag}
           </div>
-          <div style={{ ...nameStyle, fontSize: 14, lineHeight: 1.2 }}>{booking.clientName}</div>
+          {cont ? (
+            <div style={{ ...nameStyle, fontSize: 13, lineHeight: 1.2 }}>{arrow}{booking.serviceName}</div>
+          ) : (
+            <div style={{ ...nameStyle, fontSize: 14, lineHeight: 1.2 }}>
+              {booking.clientName}
+              {booking.serviceName && <span style={{ fontWeight: 600, fontSize: 11.5, color: ink.secondary }}> · {booking.serviceName}</span>}
+            </div>
+          )}
         </>
       )}
 
       {(tier === 'short' || tier === 'micro') && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, width: '100%' }}>
-          {!narrow && <span style={timeStyle}>{booking.start}</span>}
-          <span style={{ ...nameStyle, fontSize: tier === 'micro' ? 10 : narrow ? 12 : 13, flex: '1 1 auto' }}>
-            {booking.clientName}
-            {!narrow && tier === 'short' && booking.serviceName && (
-              <span style={{ fontWeight: 600, color: ink.secondary }}> · {booking.serviceName}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: tier === 'micro' ? 4 : 6, minWidth: 0, width: '100%' }}>
+          <span style={timeStyle}>{booking.start}</span>
+          <span style={{ ...nameStyle, fontSize: tier === 'micro' ? 10 : narrow ? 12 : 12.5, flex: '1 1 auto' }}>
+            {cont ? <>{arrow}{booking.serviceName}</> : (
+              <>
+                {first}
+                {booking.serviceName && <span style={{ fontWeight: 600, color: ink.secondary }}> · {booking.serviceName}</span>}
+              </>
             )}
           </span>
           {noShowTag}
