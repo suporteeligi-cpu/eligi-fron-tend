@@ -151,3 +151,20 @@ export interface NfseEmission {
   createdAt: string
   updatedAt: string
 }
+
+// @eligi:fis-search-types — GET /fiscal/emissions/search
+export type EmissionFilter = 'all' | 'authorized' | 'rejected' | 'pending' | 'substituted'
+
+export interface EmissionSearchResult {
+  month: string
+  items: NfseEmission[]
+  nextCursor: string | null
+  counts: Record<EmissionFilter, number>
+  valid: { total: number; count: number }
+}
+
+export interface BulkReemitResult {
+  requeued: number
+  skipped: { id: string; reason: string }[]
+  failed: { id: string; error: string }[]
+}

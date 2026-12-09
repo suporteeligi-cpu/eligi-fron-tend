@@ -8,6 +8,7 @@ import api from '@/shared/lib/apiClient'
 import { colors, typography, inkLight } from '@/shared/theme'
 import type { NfseEmission } from '../types'
 import { apiErrorMessage } from '../utils'
+import FisConfirm from './FisConfirm'
 import { downloadFile, openPdf } from '../download'
 
 // Depois disso, avisamos que a competência é a do atendimento.
@@ -99,25 +100,11 @@ export default function NfseBookingAction({
     }
   }, [saleId, tick])
 
-  const emit = useCallback(() => {
-    if (busy) return
+  // @eligi:fis-booking-confirm — atendimento antigo pede confirmação na tela (sem window.confirm)
+  const [askOld, setAskOld] = useState<{ days: number; date: string } | null>(null)
 
-    const days = saleConfirmedAt
-      ? Math.floor((Date.now() - new Date(saleConfirmedAt).getTime()) / 86_400_000)
-      : 0
-
-    if (days > COMPETENCE_WARN_DAYS) {
-      const dataAtendimento = saleConfirmedAt
-        ? new Date(saleConfirmedAt).toLocaleDateString('pt-BR')
-        : 'a data do atendimento'
-      const ok = window.confirm(
-        `Este atendimento foi em ${dataAtendimento} (${days} dias atrás).\n\n` +
-          'A nota será emitida com a competência do atendimento, não a de hoje. ' +
-          'Confirme com seu contador se isso afeta a apuração do mês.\n\nEmitir mesmo assim?',
-      )
-      if (!ok) return
-    }
-
+  const doEmit = useCallback(() => {
+    setAskOld(null)
     setBusy(true)
     setError(null)
     onBeforeAction?.()
@@ -126,7 +113,22 @@ export default function NfseBookingAction({
       .then(() => setTick((t) => t + 1))
       .catch((err: unknown) => setError(apiErrorMessage(err)))
       .finally(() => setBusy(false))
-  }, [busy, saleConfirmedAt, saleId, onBeforeAction])
+  }, [saleId, onBeforeAction])
+
+  const emit = useCallback(() => {
+    if (busy) return
+    const days = saleConfirmedAt
+      ? Math.floor((Date.now() - new Date(saleConfirmedAt).getTime()) / 86_400_000)
+      : 0
+    if (days > COMPETENCE_WARN_DAYS) {
+      setAskOld({
+        days,
+        date: saleConfirmedAt ? new Date(saleConfirmedAt).toLocaleDateString('pt-BR') : 'a data do atendimento',
+      })
+      return
+    }
+    doEmit()
+  }, [busy, saleConfirmedAt, doEmit])
 
   // Download via axios (não window.open): herda a baseURL do apiClient e
   // manda o cookie (withCredentials). URL montada na mão abriria 401 numa
@@ -310,6 +312,17 @@ export default function NfseBookingAction({
           {error}
         </div>
       )}
+      <FisConfirm
+        open={askOld !== null}
+        title="Emitir nota de um atendimento antigo?"
+        confirmLabel="Emitir mesmo assim"
+        onConfirm={doEmit}
+        onCancel={() => setAskOld(null)}
+      >
+        {askOld
+          ? `Este atendimento foi em ${askOld.date} (${askOld.days} dias atrás). A nota sai com a competência do atendimento, não a de hoje. Confirme com seu contador se isso muda a apuração do mês.`
+          : null}
+      </FisConfirm>
     </>
   )
 }

@@ -67,7 +67,10 @@ export async function openPdf(path: string, filename = 'comprovante.pdf'): Promi
     await sendFileToApp(await fetchPdf(path), filename, 'open')
     return
   }
-  const tab = window.open('', '_blank', 'noopener')
+  // @eligi:fis-openpdf-fix — com 'noopener' o window.open devolve null e o PDF
+  // caía sempre no download. Abre sem e corta o vínculo com a aba depois.
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
   try {
     const blob = await fetchPdf(path)
     const url = URL.createObjectURL(blob)
@@ -80,6 +83,31 @@ export async function openPdf(path: string, filename = 'comprovante.pdf'): Promi
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   } catch (err) {
     tab?.close()
+    throw err
+  }
+}
+
+/**
+ * @eligi:fis-post-blob — POST que devolve arquivo (.zip das ações em lote).
+ * Com responseType 'blob' o erro da API também chega como Blob: lê o texto
+ * para mostrar a mensagem certa em vez de "Request failed".
+ */
+export async function postBlob(path: string, body: unknown): Promise<Blob> {
+  try {
+    const res = await api.post<Blob>(path, body, { responseType: 'blob' })
+    return res.data
+  } catch (err: unknown) {
+    const data = (err as { response?: { data?: unknown } }).response?.data
+    if (data instanceof Blob) {
+      let msg = 'Não foi possível gerar o arquivo.'
+      try {
+        const parsed = JSON.parse(await data.text()) as { error?: string }
+        if (typeof parsed.error === 'string') msg = parsed.error
+      } catch {
+        // corpo não era JSON: fica a mensagem padrão
+      }
+      throw new Error(msg)
+    }
     throw err
   }
 }

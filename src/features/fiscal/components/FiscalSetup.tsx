@@ -8,6 +8,7 @@ import api from '@/shared/lib/apiClient'
 import { ink, tone, label, body, btn } from '../ui'
 import type { FiscalOverview, FiscalProfile, FiscalRegime } from '../types'
 import { apiErrorMessage, formatCnpj } from '../utils'
+import FisConfirm from './FisConfirm'
 
 const block: CSSProperties = { marginBottom: 26 }
 const title: CSSProperties = {
@@ -28,9 +29,9 @@ const input: CSSProperties = {
   borderRadius: 10,
   padding: '11px 13px',
   color: ink.strong,
-  fontSize: 13.5,
+  fontSize: 16, // @eligi:fis-input-16 — abaixo de 16px o iPhone dá zoom ao focar
   fontFamily: 'inherit',
-  outline: 'none',
+  minHeight: 44,
   boxSizing: 'border-box',
   letterSpacing: '-0.01em',
 }
@@ -130,7 +131,7 @@ function FiscalData({
   return (
     <div style={block}>
       <div style={title}>
-        <Landmark size={15} color={tone.red} strokeWidth={1.75} />
+        <Landmark size={15} color={ink.strong} strokeWidth={1.75} />
         Dados fiscais
       </div>
 
@@ -303,9 +304,10 @@ function Certificate({ profile, onChanged }: { profile: FiscalProfile | null; on
       .finally(() => setBusy(false))
   }
 
+  const [askRemove, setAskRemove] = useState(false)
   const remove = () => {
     if (busy) return
-    if (!window.confirm('Remover o certificado? A emissão de notas para de funcionar até enviar outro.')) return
+    setAskRemove(false)
     setBusy(true)
     api
       .delete('/fiscal/certificate')
@@ -317,7 +319,7 @@ function Certificate({ profile, onChanged }: { profile: FiscalProfile | null; on
   return (
     <div style={{ ...block, paddingTop: 22, borderTop: `0.5px solid ${ink.hair}` }}>
       <div style={title}>
-        <FileKey2 size={15} color={tone.red} strokeWidth={1.75} />
+        <FileKey2 size={15} color={ink.strong} strokeWidth={1.75} />
         Certificado digital A1
       </div>
 
@@ -342,12 +344,13 @@ function Certificate({ profile, onChanged }: { profile: FiscalProfile | null; on
             </div>
           </div>
           <button
-            onClick={remove}
+            onClick={() => setAskRemove(true)}
             disabled={busy}
             style={{
               ...btn,
               marginTop: 14,
-              color: tone.red,
+              minHeight: 44,
+              color: ink.strong,
               display: 'inline-flex',
               alignItems: 'center',
               gap: 7,
@@ -414,6 +417,16 @@ function Certificate({ profile, onChanged }: { profile: FiscalProfile | null; on
       )}
 
       {msg && <div style={{ fontSize: 12.5, color: tone.red, marginTop: 12 }}>{msg}</div>}
+      <FisConfirm
+        open={askRemove}
+        busy={busy}
+        title="Remover o certificado?"
+        confirmLabel="Remover"
+        onConfirm={remove}
+        onCancel={() => setAskRemove(false)}
+      >
+        A emissão de notas para até você enviar outro certificado.
+      </FisConfirm>
     </div>
   )
 }
@@ -423,14 +436,10 @@ function Addon({ onChanged }: { onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
+  const [askOff, setAskOff] = useState(false)
   const deactivate = () => {
     if (busy) return
-    if (
-      !window.confirm(
-        'Desativar o módulo de Notas Fiscais?\n\nOs R$ 29,90/mês saem da próxima fatura e a emissão para de funcionar.',
-      )
-    )
-      return
+    setAskOff(false)
     setBusy(true)
     setMsg(null)
     api
@@ -443,7 +452,7 @@ function Addon({ onChanged }: { onChanged: () => void }) {
   return (
     <div style={{ paddingTop: 22, borderTop: `0.5px solid ${ink.hair}` }}>
       <div style={title}>
-        <CreditCard size={15} color={tone.red} strokeWidth={1.75} />
+        <CreditCard size={15} color={ink.strong} strokeWidth={1.75} />
         Assinatura do módulo
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -454,7 +463,7 @@ function Addon({ onChanged }: { onChanged: () => void }) {
       </div>
       {msg && <div style={{ fontSize: 12.5, color: tone.red, marginTop: 10 }}>{msg}</div>}
       <button
-        onClick={deactivate}
+        onClick={() => setAskOff(true)}
         disabled={busy}
         style={{
           background: 'none',
@@ -470,6 +479,16 @@ function Addon({ onChanged }: { onChanged: () => void }) {
       >
         {busy ? 'Desativando…' : 'Desativar módulo (vale a partir do próximo ciclo)'}
       </button>
+      <FisConfirm
+        open={askOff}
+        busy={busy}
+        title="Desativar o módulo de Notas Fiscais?"
+        confirmLabel="Desativar"
+        onConfirm={deactivate}
+        onCancel={() => setAskOff(false)}
+      >
+        Os R$ 29,90/mês saem da próxima fatura e a emissão para de funcionar.
+      </FisConfirm>
     </div>
   )
 }

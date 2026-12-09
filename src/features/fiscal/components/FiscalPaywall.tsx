@@ -75,7 +75,7 @@ export default function FiscalPaywall({ hasSubscription, onActivated }: Props) {
               width: 54,
               height: 54,
               borderRadius: 16,
-              background: colors.red.gradient,
+              background: '#111114',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -111,7 +111,7 @@ export default function FiscalPaywall({ hasSubscription, onActivated }: Props) {
             disabled={busy || !hasSubscription}
             style={{
               width: '100%',
-              background: busy || !hasSubscription ? 'rgba(0,0,0,0.07)' : colors.red.gradient,
+              background: busy || !hasSubscription ? 'rgba(0,0,0,0.07)' : '#111114', // @eligi:fis-sem-vermelho
               color: busy || !hasSubscription ? inkLight.faint : '#fff',
               border: 'none',
               borderRadius: radius.md,
@@ -129,7 +129,7 @@ export default function FiscalPaywall({ hasSubscription, onActivated }: Props) {
           {!hasSubscription && (
             <div style={{ fontSize: 12, color: inkLight.warn.text, marginTop: 12, lineHeight: 1.5 }}>
               Você precisa de uma assinatura ativa pra contratar o módulo.{' '}
-              <Link href="/dashboard/configuracoes" style={{ color: colors.red.DEFAULT, textDecoration: 'underline' }}>
+              <Link href="/dashboard/configuracoes" style={{ color: '#111114', textDecoration: 'underline' }}>
                 Ativar assinatura
               </Link>
             </div>
