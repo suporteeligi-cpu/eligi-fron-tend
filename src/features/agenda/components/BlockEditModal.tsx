@@ -1,18 +1,29 @@
 'use client'
 // src/features/agenda/components/BlockEditModal.tsx
+// @eligi:bem-placas - dez/2026: mesmo visual do criar (BlockModal, direcao B
+// "Placas gigantes"), pecas em BlockFormParts. Sem botao vermelho: salvar e
+// preto; remover e claro e pede confirmacao na propria janela.
+// Regras intactas: permissao por profissional (@eligi:bp-em-flags), aviso de
+// cliente marcado (@eligi:bg-em-warn), PUT /blocks/:id, remover so fecha depois
+// que o servidor confirmou (@eligi:bd-await-del).
 
 import { useState } from 'react'
-import { Ban, Trash2, AlertTriangle } from 'lucide-react'
+import { Ban, Trash2 } from 'lucide-react'
 import { AgendaBlock, AgendaBooking, AgendaProfessional } from '../types'
-import { brand } from '@/shared/brand.generated' // @eligi:bg-em-import
-import { colors, typography, radius, shadows, transitions } from '@/shared/theme'
+import { typography, transitions } from '@/shared/theme'
 import MobileSheet from '@/app/components/ui/MobileSheet'
-import { createPortal } from 'react-dom'
 import api from '@/shared/lib/apiClient'
 import dayjs from 'dayjs'
-import { blockStartOptions, blockEndOptions, nextBlockEnd, blockConflicts } from '../utils/blockTime' // @eligi:bt-import-em @eligi:bg-em-fn
+import {
+  blockStartOptions, blockEndOptions, nextBlockEnd, blockConflicts, // @eligi:bt-import-em @eligi:bg-em-fn
+  nudgeBlock, blockDurationLabel,
+} from '../utils/blockTime'
 import { useBlockPermission } from '../hooks/useBlockPermission'
 import { getApiError } from '../utils/api-error'
+import {
+  BlockFormStyle, BlockError, BlockProfChips, BlockTimePlates, BlockConflictNote, BlockReasonTiles,
+  BLOCK_INK, BLOCK_BORDER, BLOCK_LABEL, presetFromReason, reasonFromPreset, type BlockPreset,
+} from './BlockFormParts'
 
 interface Props {
   block:         AgendaBlock
@@ -23,61 +34,55 @@ interface Props {
   onUpdated:     (block: AgendaBlock) => void
 }
 
-// @eligi:bt-helpers - horarios no passo da grade (utils/blockTime.ts)
-const defaultEnd = nextBlockEnd
-
-function ConfirmDelete({ onConfirm, onCancel, deleting }: { onConfirm:()=>void; onCancel:()=>void; deleting:boolean }) {
-  return createPortal(
-    <>
-      <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.3)',backdropFilter:'blur(6px)',zIndex:10998}}/>
-      <div style={{position:'fixed',top:'50%',left:'50%',transform:'translate(-50%,-50%)',width:320,maxWidth:'90vw',background:'#fff',borderRadius:radius['2xl'],boxShadow:shadows.lg,zIndex:10999,padding:'28px 24px 22px',textAlign:'center',fontFamily:typography.fontFamily}}>
-        <div style={{width:52,height:52,borderRadius:radius.full,background:'rgba(220,38,38,0.08)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 14px'}}>
-          <AlertTriangle size={24} color={colors.red.DEFAULT}/>
-        </div>
-        <h3 style={{margin:'0 0 8px',fontSize:17,fontWeight:typography.weight.bold,color:typography.color.primary}}>Remover bloqueio?</h3>
-        <p style={{margin:'0 0 22px',fontSize:typography.scale.base,color:typography.color.muted,lineHeight:1.5}}>Esse horário ficará disponível para agendamentos novamente.</p>
-        <button onClick={onConfirm} disabled={deleting} style={{width:'100%',padding:'12px',marginBottom:8,background:colors.red.gradient,color:'#fff',border:'none',borderRadius:radius.sm,fontWeight:typography.weight.bold,fontSize:typography.scale.base,cursor:deleting?'not-allowed':'pointer',boxShadow:shadows.redSm,opacity:deleting?0.7:1}}>
-          {deleting?'Removendo...':'Sim, remover bloqueio'}
-        </button>
-        <button onClick={onCancel} style={{width:'100%',padding:'11px',background:'rgba(0,0,0,0.04)',border:`1px solid ${colors.gray.borderMd}`,borderRadius:radius.sm,fontSize:typography.scale.base,cursor:'pointer',color:typography.color.muted}}>
-          Cancelar
-        </button>
-      </div>
-    </>,
-    document.body
-  )
-}
+const btnBase = {
+  height: 56, borderRadius: 16, fontSize: 16, fontFamily: typography.fontFamily,
+  cursor: 'pointer', transition: transitions.base,
+} as const
 
 export default function BlockEditModal({ block, professionals, bookings, onClose, onDeleted, onUpdated }: Props) { // @eligi:bg-em-sig
+  const initialReason = presetFromReason(block.reason)
   const [startTime,  setStartTime]  = useState(block.startTime)
   const [endTime,    setEndTime]    = useState(block.endTime)
   const [profId,     setProfId]     = useState(block.professionalId)
-  const [reason,     setReason]     = useState(block.reason ?? '')
+  const [preset,     setPreset]     = useState<BlockPreset | null>(initialReason.preset)
+  const [reason,     setReason]     = useState(initialReason.text)
   const [saving,     setSaving]     = useState(false)
   const [deleting,   setDeleting]   = useState(false)
-  const [error,      setError]      = useState<string|null>(null)
+  const [error,      setError]      = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
 
-  const profName  = professionals.find(p => p.id === block.professionalId)?.name ?? 'Profissional'
+  const profName = professionals.find(p => p.id === block.professionalId)?.name ?? 'Profissional'
   // @eligi:bp-em-flags - quem nao pode mexer ve o bloqueio, mas nao salva nem remove
   const { canFor } = useBlockPermission()
   const canEdit      = canFor(block.professionalId)
-  const allowedProfs = professionals.filter(p => p.id === block.professionalId || canFor(p.id))
+  const allowedProfs = professionals.filter(p => p.id === block.professionalId || canFor(p.id)) // @eligi:bp-em-list
   const startOptions = blockStartOptions(startTime)
   const endOptions   = blockEndOptions(startTime, endTime)
+  // O proprio bloqueio nao e cliente: blockConflicts so olha agendamentos.
   const conflicts    = blockConflicts(bookings ?? [], profId, startTime, endTime) // @eligi:bg-em-calc
-  const dateLabel = dayjs(block.date).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
+  const durLabel     = blockDurationLabel(startTime, endTime)
+  const dateLabel    = dayjs(block.date).format('ddd, DD [de] MMM').replace(/^\w/, c => c.toUpperCase())
+  const busy         = saving || deleting
+
+  function nudge(which: 'start' | 'end', delta: number) {
+    const next = nudgeBlock(startTime, endTime, which, delta)
+    setStartTime(next.start); setEndTime(next.end)
+  }
+
+  function pickStart(v: string) {
+    setStartTime(v)
+    if (v >= endTime) setEndTime(nextBlockEnd(v))
+  }
 
   async function handleSave() {
     if (startTime >= endTime) { setError('Horário de início deve ser antes do fim'); return }
     try {
       setSaving(true); setError(null)
-      const res     = await api.put(`/blocks/${block.id}`, { professionalId: profId, startTime, endTime, reason: reason.trim() || 'Indisponibilidade' })
+      const res     = await api.put(`/blocks/${block.id}`, { professionalId: profId, startTime, endTime, reason: reasonFromPreset(preset, reason) })
       const updated = res.data?.data ?? res.data
       onUpdated({ ...block, ...updated }); onClose()
     } catch (e: unknown) {
-      const msg = (e as {response?:{data?:{error?:string}}})?.response?.data?.error ?? 'Erro ao atualizar'
-      setError(msg)
+      setError(getApiError(e).message ?? 'Não foi possível salvar. Tente novamente.')
     } finally { setSaving(false) }
   }
 
@@ -93,85 +98,72 @@ export default function BlockEditModal({ block, professionals, bookings, onClose
     } finally { setDeleting(false) }
   }
 
-  const footer = (
-    <div style={{display:'flex',flexDirection:'column',gap:8}}>
-      <div style={{display:'flex',gap:8}}>
-        <button onClick={onClose} style={{flex:1,padding:'12px',borderRadius:radius.sm,border:`1px solid ${colors.gray.borderMd}`,background:'transparent',fontSize:typography.scale.base,fontWeight:typography.weight.semibold,cursor:'pointer',color:typography.color.secondary,fontFamily:typography.fontFamily}}>
-          Cancelar
+  const footer = confirmDel ? (
+    <div role="alertdialog" aria-label="Remover bloqueio" style={{ display:'flex', flexDirection:'column', gap:10 }}>
+      <p style={{ margin:0, fontSize:15, lineHeight:1.45, color:BLOCK_INK }}>
+        <b>Remover este bloqueio?</b> O horário volta a ficar livre para agendamentos.
+      </p>
+      <div style={{ display:'flex', gap:10 }}>
+        <button type="button" onClick={() => setConfirmDel(false)} disabled={deleting}
+          style={{ ...btnBase, flex:1, border:`1px solid ${BLOCK_BORDER}`, background:'#fff', color:BLOCK_INK, fontWeight:typography.weight.semibold }}>
+          Voltar
         </button>
-        <button onClick={handleSave} disabled={saving || !canEdit} /* @eligi:bp-em-save */ style={{flex:2,padding:'12px',borderRadius:radius.sm,border:'none',background:colors.slate.gradient,color:'#fff',fontSize:typography.scale.base,fontWeight:typography.weight.bold,cursor:saving?'not-allowed':'pointer',opacity:saving?0.7:1,fontFamily:typography.fontFamily}}>
-          {saving?'Salvando...':'Salvar alterações'}
+        <button type="button" onClick={handleDelete} disabled={deleting} autoFocus
+          style={{ ...btnBase, flex:1, border:'none', background:BLOCK_INK, color:'#fff', fontWeight:typography.weight.bold, opacity:deleting?0.7:1, cursor:deleting?'not-allowed':'pointer' }}>
+          {deleting ? 'Removendo...' : 'Sim, remover'}
         </button>
       </div>
-      {!canEdit && <p style={{margin:0,fontSize:typography.scale.sm,color:typography.color.muted,textAlign:'center'}}>Só o dono, o gerente ou o próprio profissional alteram este bloqueio.</p>}
-      <button onClick={()=>setConfirmDel(true)} disabled={!canEdit} /* @eligi:bp-em-del */ style={{width:'100%',padding:'11px',borderRadius:radius.sm,border:`1px solid rgba(220,38,38,0.2)`,background:'rgba(220,38,38,0.06)',color:colors.red.DEFAULT,fontSize:typography.scale.sm,fontWeight:typography.weight.bold,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,fontFamily:typography.fontFamily,transition:transitions.fast}}>
-        <Trash2 size={14} strokeWidth={2}/> Remover bloqueio
-      </button>
+    </div>
+  ) : (
+    <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+      {!canEdit && (
+        <p style={{ margin:0, fontSize:14, color:BLOCK_LABEL, textAlign:'center' }}>
+          Só o dono, o gerente ou o próprio profissional alteram este bloqueio.
+        </p>
+      )}
+      <div style={{ display:'flex', gap:10 }}>
+        <button type="button" className="bm-cancel" onClick={onClose}
+          style={{ ...btnBase, padding:'0 22px', border:`1px solid ${BLOCK_BORDER}`, background:'#fff', color:BLOCK_INK, fontWeight:typography.weight.semibold }}>
+          Cancelar
+        </button>
+        <button type="button" onClick={handleSave} disabled={busy || !canEdit} /* @eligi:bp-em-save */
+          style={{ ...btnBase, flex:1, border:'none', background:BLOCK_INK, color:'#fff', fontSize:18, fontWeight:typography.weight.bold, fontFamily:typography.fontFamilyDisplay, opacity:(busy || !canEdit)?0.45:1, cursor:(busy || !canEdit)?'not-allowed':'pointer' }}>
+          {saving ? 'Salvando...' : `Salvar · ${durLabel}`}
+        </button>
+      </div>
+      {canEdit && (
+        <button type="button" onClick={() => { setError(null); setConfirmDel(true) }} disabled={busy} /* @eligi:bp-em-del */
+          style={{ ...btnBase, height:48, width:'100%', border:`1px solid ${BLOCK_BORDER}`, background:'#fff', color:BLOCK_INK, fontSize:15, fontWeight:typography.weight.semibold, display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+          <Trash2 size={16} strokeWidth={2} aria-hidden /> Remover bloqueio
+        </button>
+      )}
     </div>
   )
 
   return (
-    <>
-      {confirmDel && <ConfirmDelete onConfirm={handleDelete} onCancel={()=>setConfirmDel(false)} deleting={deleting}/>}
-      <MobileSheet open onClose={onClose} title="Editar bloqueio" subtitle={`${profName} · ${dateLabel}`} icon={<Ban size={18} color={colors.slate.DEFAULT} strokeWidth={2}/>} footer={footer} maxWidth={400}>
-        <style>{`
-          .bem-sel{width:100%;height:42px;padding:0 12px;border-radius:${radius.sm}px;border:1px solid ${colors.gray.borderMd};background:${colors.background.surface};color:${colors.gray[900]};font-size:${typography.scale.base}px;outline:none;appearance:none;font-family:${typography.fontFamily};cursor:pointer;transition:border-color ${transitions.fast}}
-          .bem-sel:focus{border-color:${colors.red.borderHover};box-shadow:0 0 0 3px ${colors.red.focusRing}}
-          .bem-lbl{display:block;font-size:${typography.scale.xs}px;font-weight:${typography.weight.bold};color:${colors.gray.dimText};letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
-        `}</style>
-
-        {error && <div style={{marginBottom:14,padding:'9px 12px',borderRadius:radius.sm,background:'rgba(220,38,38,0.06)',border:`1px solid ${colors.red.border}`,color:colors.red.dark,fontSize:typography.scale.sm}}>{error}</div>}
-
-        {allowedProfs.length > 1 && ( /* @eligi:bp-em-list */
-          <div style={{marginBottom:14}}>
-            <span className="bem-lbl">Profissional</span>
-            <div style={{position:'relative'}}>
-              <select className="bem-sel" value={profId} onChange={e=>setProfId(e.target.value)}>
-                {allowedProfs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}{/* @eligi:bp-em-opts */}
-              </select>
-              <div style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
-            </div>
-          </div>
-        )}
-
-        <div style={{display:'flex',gap:12,marginBottom:14}}>
-          <div style={{flex:1}}>
-            <span className="bem-lbl">Início</span>
-            <div style={{position:'relative'}}>
-              <select className="bem-sel" value={startTime} onChange={e=>{setStartTime(e.target.value);if(e.target.value>=endTime)setEndTime(defaultEnd(e.target.value))}}>
-                {startOptions.map(t=><option key={t} value={t}>{t}</option>)}{/* @eligi:bt-start-em */}
-              </select>
-              <div style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
-            </div>
-          </div>
-          <div style={{flex:1}}>
-            <span className="bem-lbl">Fim</span>
-            <div style={{position:'relative'}}>
-              <select className="bem-sel" value={endTime} onChange={e=>setEndTime(e.target.value)}>
-                {endOptions.map(t=><option key={t} value={t}>{t}</option>)}{/* @eligi:bt-end-em */}
-              </select>
-              <div style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',pointerEvents:'none',fontSize:10,color:colors.gray.dimText}}>▾</div>
-            </div>
-          </div>
-        </div>
-
-        {conflicts.length > 0 && ( /* @eligi:bg-em-warn */
-          <div role="status" style={{ marginBottom:14, padding:'9px 12px', borderRadius:radius.sm, background:'rgba(245,158,11,0.08)', border:`1px solid ${brand.functional.warning}`, color:brand.functionalLegacy.amberInk, fontSize:typography.scale.sm, lineHeight:1.45 }}>
-            {conflicts.length === 1
-              ? `${conflicts[0].clientName} já está marcado nesse horário.`
-              : `${conflicts.length} clientes já estão marcados nesse horário.`}{' '}
-            O bloqueio não cancela esses agendamentos.
-          </div>
-        )}
-        <div>
-          <span className="bem-lbl">Motivo (opcional)</span>
-          <textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex: Almoço, reunião, folga..." rows={3}
-            style={{width:'100%',padding:'11px 12px',borderRadius:radius.sm,border:`1px solid ${colors.gray.borderMd}`,background:colors.background.surface,color:colors.gray[900],fontSize:typography.scale.base,outline:'none',resize:'none',boxSizing:'border-box',fontFamily:typography.fontFamily}}
-            onFocus={e=>{e.target.style.borderColor=colors.red.borderHover;e.target.style.boxShadow=`0 0 0 3px ${colors.red.focusRing}`}}
-            onBlur={e=>{e.target.style.borderColor=colors.gray.borderMd;e.target.style.boxShadow='none'}}
-          />
-        </div>
-      </MobileSheet>
-    </>
+    <MobileSheet
+      open
+      onClose={onClose}
+      title="Editar bloqueio"
+      subtitle={`${profName} · ${dateLabel}`}
+      icon={<Ban size={18} color={BLOCK_INK} strokeWidth={2} />}
+      footer={footer}
+      maxWidth={660}
+    >
+      <BlockFormStyle />
+      <BlockError message={error} />
+      <BlockProfChips profs={allowedProfs} value={profId} onChange={setProfId} disabled={!canEdit || busy} />{/* @eligi:bp-em-opts */}
+      <BlockTimePlates
+        startTime={startTime} endTime={endTime}
+        startOptions={startOptions} endOptions={endOptions}
+        onPickStart={pickStart} onPickEnd={setEndTime} onNudge={nudge}
+        disabled={!canEdit || busy}
+      />{/* @eligi:bt-start-em @eligi:bt-end-em */}
+      <BlockConflictNote conflicts={conflicts} />{/* @eligi:bg-em-warn */}
+      <BlockReasonTiles
+        preset={preset} onPreset={setPreset} text={reason} onText={setReason}
+        disabled={!canEdit || busy} autoFocusText={initialReason.preset !== 'outro'}
+      />
+    </MobileSheet>
   )
 }

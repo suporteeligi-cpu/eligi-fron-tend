@@ -33,7 +33,7 @@ export default function MobileSheet({
         @keyframes msheetUp   { from{transform:translateY(100%);opacity:0} to{transform:translateY(0);opacity:1} }
         @keyframes msheetIn   { from{opacity:0;transform:translate(-50%,-50%) scale(0.94)} to{opacity:1;transform:translate(-50%,-50%) scale(1)} }
         @keyframes msheetFade { from{opacity:0} to{opacity:1} }
-        .ms-close:hover { background:${colors.red.subtle} !important; border-color:${colors.red.border} !important; }
+        .ms-close:hover { background:${colors.gray.hover} !important; } /* @eligi:ms-neutral */
         .ms-body::-webkit-scrollbar { display:none }
       `}</style>
 
@@ -89,20 +89,21 @@ export default function MobileSheet({
           <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: subtitle ? 4 : 16 }}>
             <div style={{ display:'flex', alignItems:'center', gap:10 }}>
               {icon && (
-                <div style={{ width:36, height:36, borderRadius:radius.sm, background:danger?'rgba(220,38,38,0.1)':colors.red.subtle, border:`1px solid ${danger?colors.red.border:colors.red.border}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                <div style={{ width:36, height:36, borderRadius:radius.sm, background:danger?'rgba(220,38,38,0.1)':colors.gray.hover, border:`1px solid ${danger?colors.red.border:colors.gray.borderMd}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
                   {icon}
                 </div>
               )}
-              <h2 style={{ margin:0, fontSize:isMobile?18:17, fontWeight:typography.weight.bold, color:typography.color.primary, letterSpacing:'-0.3px' }}>
+              <h2 style={{ margin:0, fontSize:isMobile?20:19, fontWeight:typography.weight.bold, color:typography.color.primary, letterSpacing:'-0.03em', fontFamily:typography.fontFamilyDisplay }}>
                 {title}
               </h2>
             </div>
             <button
               className="ms-close"
               onClick={onClose}
-              style={{ width:30, height:30, borderRadius:radius.full, border:`1px solid ${colors.gray.borderMd}`, background:colors.background.surfaceLight, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:transitions.fast, flexShrink:0 }}
+              aria-label="Fechar"
+              style={{ width:40, height:40, borderRadius:radius.full, border:`1px solid ${colors.gray.borderMd}`, background:colors.background.surfaceLight, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:transitions.fast, flexShrink:0 }}
             >
-              <X size={14} color={colors.gray.dimText} />
+              <X size={18} color={typography.color.primary} />
             </button>
           </div>
           {subtitle && (
