@@ -86,7 +86,7 @@ export default function ShareProfileModal({ onClose }: Props) {
   const [canShare]  = useState(() => typeof navigator !== 'undefined' && typeof navigator.share === 'function')
   const [inApp]     = useState(() => appReceivesFiles())
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const posterKey   = `${name}|${fullUrl}`
+  const posterKey   = `${name}|${fullUrl}|${safeLogo ?? ''}`
 
   // Esc fecha.
   useEffect(() => {
@@ -100,7 +100,7 @@ export default function ShareProfileModal({ onClose }: Props) {
     if (!fullUrl) return
     let alive = true
     let made: string | null = null
-    renderPoster({ businessName: name, url: fullUrl, shownUrl })
+    renderPoster({ businessName: name, url: fullUrl, shownUrl, logoUrl: safeLogo })
       .then(blob => {
         if (!alive) return
         made = URL.createObjectURL(blob)
@@ -116,7 +116,7 @@ export default function ShareProfileModal({ onClose }: Props) {
       alive = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [fullUrl, name, shownUrl, posterKey])
+  }, [fullUrl, name, shownUrl, posterKey, safeLogo])
 
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
 
