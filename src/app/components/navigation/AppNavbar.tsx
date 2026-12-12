@@ -26,7 +26,6 @@ import { useAgendaStore } from '@/features/agenda/hooks/useAgendaStore'
 import ShareProfileModal from '@/features/sharing/ShareProfileModal'
 import ProfessionalLinkSheet from '@/features/sharing/ProfessionalLinkSheet' // @eligi:prolink-nav-import
 import ProfAvatar from '@/features/agenda/components/shared/ProfAvatar'
-import QRCode from 'qrcode'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -472,7 +471,6 @@ export default function AppNavbar() {
   const [showSearch,  setShowSearch]  = useState(false)
   const [showNotifs,  setShowNotifs]  = useState(false)
   const [showShare,   setShowShare]   = useState(false)
-  const [qrDataUrl,   setQrDataUrl]   = useState<string | null>(null)
   const [showProLink, setShowProLink] = useState(false) // @eligi:prolink-nav-state
   const [unreadCount, setUnreadCount] = useState(0)
   const [toast,       setToast]       = useState<ToastState>(null)
@@ -481,18 +479,6 @@ export default function AppNavbar() {
   const [confirmOut,  setConfirmOut]  = useState(false)
 
   const businessId = auth?.user?.businessId ?? ''
-
-  /* ── Pré-gera QR Code assim que slug disponível ── */
-  useEffect(() => {
-    const slug = auth?.user?.businessSlug
-    if (!slug) return
-    QRCode.toDataURL(`https://app.eligi.com.br/${slug}`, {
-      width: 200, margin: 2,
-      color: { dark: '#1a1a1a', light: '#ffffff' },
-    })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(null))
-  }, [auth?.user?.businessSlug])
 
   // Modo escuro segue desligado (em desenvolvimento): só respeita quem já tinha
   // salvo 'dark' antes do bloqueio. O botão saiu da barra.
@@ -713,7 +699,7 @@ export default function AppNavbar() {
 
       {showSearch && <SearchModal onClose={() => setShowSearch(false)} />}
       {showNotifs && <NotifPanel onClose={() => setShowNotifs(false)} isMobile={isMobile} refreshKey={refreshKey} onUnread={setUnreadCount} />}
-      {showShare  && <ShareProfileModal onClose={() => setShowShare(false)} qrDataUrl={qrDataUrl} />}
+      {showShare  && <ShareProfileModal onClose={() => setShowShare(false)} />}
       {/* @eligi:prolink-nav-sheet */}
       {showProLink && (
         <ProfessionalLinkSheet

@@ -1,346 +1,344 @@
 'use client'
+// src/features/sharing/ShareProfileModal.tsx
+// @eligi:share-c - dez/2026, direcao C "Cartaz" (canvas "Eligi · Compartilhar
+// perfil — 3 direções"). O centro e o cartaz A5 pronto para imprimir; ao lado,
+// o link e os jeitos de enviar. Botao principal preto, nada vermelho.
+// O cartaz da tela e o mesmo PNG que baixa e imprime (sharePoster.ts).
 
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Copy, Check, Download, ExternalLink, Printer, Share2, X, QrCode } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { X, Link2, Copy, Check, Download, Share2 } from 'lucide-react'
-import { colors, typography, radius, shadows, transitions } from '@/shared/theme'
+import { typography } from '@/shared/theme'
 import { appReceivesFiles, sendFileToApp } from '@/shared/utils/appFiles'
+import { initialsOf, renderPoster, renderQrOnly } from './sharePoster'
 
 interface Props {
-  onClose:    () => void
-  qrDataUrl?: string | null
+  onClose: () => void
 }
 
-export default function ShareProfileModal({ onClose, qrDataUrl = null }: Props) {
-  const { user, loading: authLoading } = useAuth()
-  const slug       = user?.businessSlug ?? null
-  const [loading,  setLoading] = useState(false)
-  const [copied,   setCopied]  = useState(false)
+const INK = '#111114'
+const INK2 = '#4b4b52'
+const LINE = 'rgba(17,17,20,.12)'
 
-  const publicUrl = slug ? `app.eligi.com.br/${slug}` : ''
-  const fullUrl   = slug ? `https://app.eligi.com.br/${slug}` : ''
+type Notice = { tone: 'ok' | 'bad'; text: string } | null
 
-  /* ── Fechar com ESC ── */
+function WhatsAppGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z" />
+    </svg>
+  )
+}
+
+function InstagramGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" />
+    </svg>
+  )
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    try {
+      const el = document.createElement('textarea')
+      el.value = text
+      el.setAttribute('readonly', '')
+      el.style.position = 'fixed'
+      el.style.opacity = '0'
+      document.body.appendChild(el)
+      el.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(el)
+      return ok
+    } catch { return false }
+  }
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = href
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 4000)
+}
+
+export default function ShareProfileModal({ onClose }: Props) {
+  const { user } = useAuth()
+  const slug     = user?.businessSlug ?? null
+  const name     = user?.businessName?.trim() || 'Seu negócio'
+  const shownUrl = slug ? `app.eligi.com.br/${slug}` : ''
+  const fullUrl  = slug ? `https://${shownUrl}` : ''
+  // Logo vai para dentro de url("..."): so endereco nosso ou imagem embutida, sem aspas.
+  const rawLogo  = user?.logoUrl ?? ''
+  const safeLogo = /^(https:\/\/|data:image\/)/.test(rawLogo) && !/["'\\()]/.test(rawLogo) ? rawLogo : null
+
+  const [poster, setPoster]   = useState<{ key: string; blob: Blob; src: string } | null>(null)
+  const [posterErr, setPosterErr] = useState<string | null>(null)
+  const [notice, setNotice]   = useState<Notice>(null)
+  const [canShare]  = useState(() => typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+  const [inApp]     = useState(() => appReceivesFiles())
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const posterKey   = `${name}|${fullUrl}`
+
+  // Esc fecha.
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  /* ── Copiar link ── */
+  // Gera o cartaz uma vez por negocio/link.
+  useEffect(() => {
+    if (!fullUrl) return
+    let alive = true
+    let made: string | null = null
+    renderPoster({ businessName: name, url: fullUrl, shownUrl })
+      .then(blob => {
+        if (!alive) return
+        made = URL.createObjectURL(blob)
+        setPoster({ key: posterKey, blob, src: made })
+        setPosterErr(null)
+      })
+      .catch((e: unknown) => {
+        if (!alive) return
+        console.error('[share-poster]', e)
+        setPosterErr('Não foi possível gerar o cartaz neste navegador.')
+      })
+    return () => {
+      alive = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [fullUrl, name, shownUrl, posterKey])
+
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
+
+  const flash = useCallback((n: NonNullable<Notice>, ms = 2500) => {
+    setNotice(n)
+    if (noticeTimer.current) clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(null), ms)
+  }, [])
+
+  const message = `Olá! Agora você agenda seu horário na ${name} pelo celular, a qualquer hora: ${fullUrl}`
+
   const handleCopy = useCallback(async () => {
     if (!fullUrl) return
-    try {
-      await navigator.clipboard.writeText(fullUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      // fallback para navegadores sem clipboard API
-      const el = document.createElement('input')
-      el.value = fullUrl
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand('copy')
-      document.body.removeChild(el)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }, [fullUrl])
+    const ok = await copyText(fullUrl)
+    flash(ok ? { tone: 'ok', text: 'Link copiado.' } : { tone: 'bad', text: 'Não deu para copiar. Selecione o link e copie.' })
+  }, [fullUrl, flash])
 
-  /* ── WhatsApp ── */
   const handleWhatsApp = useCallback(() => {
     if (!fullUrl) return
-    const text = encodeURIComponent(`Agende comigo pelo link: ${fullUrl}`)
-    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener')
-  }, [fullUrl])
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener')
+  }, [fullUrl, message])
 
-  /* ── Instagram (copia link + abre instagram) ── */
   const handleInstagram = useCallback(async () => {
     if (!fullUrl) return
-    try { await navigator.clipboard.writeText(fullUrl) } catch { /* ignore */ }
-    window.open('https://www.instagram.com', '_blank', 'noopener')
-  }, [fullUrl])
+    const ok = await copyText(fullUrl)
+    flash(ok
+      ? { tone: 'ok', text: 'Link copiado. No Instagram, cole na bio ou no adesivo de link do story.' }
+      : { tone: 'bad', text: 'Não deu para copiar. Selecione o link e copie.' }, 5000)
+  }, [fullUrl, flash])
 
-  /* ── Download QR Code ── */
-  const handleDownloadQR = useCallback(() => {
-    if (!qrDataUrl || !slug) return
-    // @eligi:app-files-qr — no app vai para o menu de salvar/compartilhar.
-    if (appReceivesFiles()) {
-      void fetch(qrDataUrl)
-        .then((r) => r.blob())
-        .then((b) => sendFileToApp(b, `qrcode-${slug}.png`, 'share'))
-      return
+  const handleShare = useCallback(async () => {
+    if (!fullUrl) return
+    try {
+      await navigator.share({ title: name, text: `Agende seu horário na ${name}:`, url: fullUrl })
+    } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      handleWhatsApp()
     }
-    const a = document.createElement('a')
-    a.href     = qrDataUrl
-    a.download = `qrcode-${slug}.png`
-    a.click()
-  }, [qrDataUrl, slug])
+  }, [fullUrl, name, handleWhatsApp])
 
-  /* ── Render ── */
+  const currentPoster = poster && poster.key === posterKey ? poster : null
+
+  const handleDownload = useCallback(async () => {
+    if (!currentPoster || !slug) return
+    const filename = `cartaz-${slug}.png`
+    if (inApp && await sendFileToApp(currentPoster.blob, filename, 'share')) return
+    saveBlob(currentPoster.blob, filename)
+  }, [currentPoster, slug, inApp])
+
+  const handlePrint = useCallback(() => {
+    if (!currentPoster) return
+    const frame = document.createElement('iframe')
+    frame.setAttribute('aria-hidden', 'true')
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+    frame.srcdoc = `<!doctype html><html><head><style>@page{size:A5;margin:0}html,body{margin:0;height:100%}img{display:block;width:100%;height:100%;object-fit:contain}</style></head><body><img src="${currentPoster.src}" alt=""></body></html>`
+    frame.onload = () => {
+      const w = frame.contentWindow
+      const img = frame.contentDocument?.querySelector('img')
+      const go = () => {
+        try { w?.focus(); w?.print() } catch { flash({ tone: 'bad', text: 'Não deu para abrir a impressão. Baixe o cartaz e imprima.' }) }
+        setTimeout(() => frame.remove(), 60_000)
+      }
+      if (img && !img.complete) img.onload = go
+      else go()
+    }
+    document.body.appendChild(frame)
+  }, [currentPoster, flash])
+
+  const handleQrOnly = useCallback(async () => {
+    if (!fullUrl || !slug) return
+    try {
+      const blob = await renderQrOnly(fullUrl)
+      const filename = `qrcode-${slug}.png`
+      if (inApp && await sendFileToApp(blob, filename, 'share')) return
+      saveBlob(blob, filename)
+    } catch (e: unknown) {
+      console.error('[share-qr]', e)
+      flash({ tone: 'bad', text: 'Não foi possível gerar o QR.' })
+    }
+  }, [fullUrl, slug, inApp, flash])
+
+  if (typeof document === 'undefined') return null
+
   const modal = (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position:   'fixed',
-          inset:      0,
-          background: 'rgba(0,0,0,0.35)',
-          backdropFilter: 'blur(6px)',
-          WebkitBackdropFilter: 'blur(6px)',
-          zIndex:     9998,
-        }}
-      />
+    <div className="spm-root">
+      <style>{`
+        .spm-root{font-family:${typography.fontFamily};color:${INK}}
+        .spm-veil{position:fixed;inset:0;background:rgba(17,17,20,.42);z-index:9998;animation:spmFade .18s ease}
+        .spm-box{position:fixed;z-index:9999;background:#fff;display:flex;flex-direction:column;
+          left:50%;top:50%;transform:translate(-50%,-50%);width:820px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 48px);
+          border-radius:24px;box-shadow:0 24px 80px rgba(0,0,0,.25);animation:spmIn .22s cubic-bezier(.34,1.4,.64,1)}
+        .spm-body{overflow-y:auto;padding:18px 24px 24px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start}
+        .spm-poster{display:flex;flex-direction:column;gap:12px;align-items:center;padding:20px;border-radius:20px;background:#f5f5f7}
+        .spm-sheet{width:240px;aspect-ratio:148/210;border-radius:12px;background:#fff;border:1px solid rgba(17,17,20,.08);box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;display:flex;align-items:center;justify-content:center}
+                .spm-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+        .spm-lbl{font-family:var(--font-eligi-mono),ui-monospace,monospace;font-size:11px;letter-spacing:.08em;color:${INK2};text-transform:uppercase}
+        .spm-btn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:14px;border:1px solid ${LINE};background:#fff;color:${INK};font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .15s}
+        .spm-btn:hover:not(:disabled){background:#f2f2f4}
+        .spm-btn:disabled{opacity:.45;cursor:not-allowed}
+        .spm-dark{border:none;background:${INK};color:#fff;height:52px;font-size:16px;font-weight:700}
+        .spm-dark:hover:not(:disabled){background:#2a2a30}
+        .spm-close{width:40px;height:40px;flex:none;border-radius:20px;border:1px solid ${LINE};background:#fff;color:${INK};display:flex;align-items:center;justify-content:center;cursor:pointer}
+        .spm-close:hover{background:#f2f2f4}
+        .spm-root :where(span,p){color:inherit}
+        .spm-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:${INK};text-decoration:none}
+        .spm-link:hover{text-decoration:underline}
+        .spm-share-m{display:none}
+        @keyframes spmFade{from{opacity:0}to{opacity:1}}
+        @keyframes spmIn{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+        @keyframes spmUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+        @keyframes spmPulse{0%,100%{opacity:.55}50%{opacity:1}}
+        @media (max-width:767px){
+          .spm-box{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-width:none;max-height:92dvh;border-radius:24px 24px 0 0;animation:spmUp .26s cubic-bezier(.34,1.2,.64,1)}
+          .spm-body{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px 20px calc(24px + env(safe-area-inset-bottom))}
+          .spm-sheet{width:200px}
+          .spm-poster{padding:16px}
+          .spm-share-m{display:flex}
+          .spm-hide-m{display:none}
+        }
+        @media (prefers-reduced-motion:reduce){.spm-veil,.spm-box{animation:none}}
+      `}</style>
 
-      {/* Modal */}
-      <div style={{
-        position:   'fixed',
-        top:        '50%',
-        left:       '50%',
-        transform:  'translate(-50%, -50%)',
-        width:      440,
-        maxWidth:   'calc(100vw - 32px)',
-        background: 'var(--glass-bg-hover, rgba(255,255,255,0.99))',
-        borderRadius: 20,
-        border:     `1px solid ${colors.gray.borderMd}`,
-        boxShadow:  shadows.lg,
-        zIndex:     9999,
-        fontFamily: typography.fontFamily,
-        overflow:   'hidden',
-        animation:  'shareModalIn 0.22s cubic-bezier(0.34,1.56,0.64,1)',
-      }}>
-        <style>{`
-          @keyframes shareModalIn {
-            from { opacity:0; transform:translate(-50%,-50%) scale(0.94); }
-            to   { opacity:1; transform:translate(-50%,-50%) scale(1); }
-          }
-          .share-action-btn {
-            flex:1;
-            border: 1px solid ${colors.gray.borderMd};
-            border-radius: 10px;
-            padding: 10px 6px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 5px;
-            background: transparent;
-            cursor: pointer;
-            transition: background ${transitions.fast}, border-color ${transitions.fast}, transform 120ms ease;
-            -webkit-tap-highlight-color: transparent;
-          }
-          .share-action-btn:hover  { background: ${colors.gray.hover}; border-color: ${colors.gray.border}; }
-          .share-action-btn:active { transform: scale(0.95); }
-          .share-action-btn span   { font-size: 11px; color: ${colors.gray.dimText}; font-family: ${typography.fontFamily}; }
-        `}</style>
-
-        {/* ── Header ── */}
-        <div style={{
-          display:       'flex',
-          alignItems:    'center',
-          justifyContent:'space-between',
-          padding:       '18px 20px 14px',
-          borderBottom:  `1px solid ${colors.gray.border}`,
-        }}>
-          <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            <div style={{
-              width:32, height:32, borderRadius:9,
-              background: 'linear-gradient(145deg,#ef4444,#dc2626,#b91c1c)',
-              display:'flex', alignItems:'center', justifyContent:'center',
-              boxShadow: '0 3px 10px rgba(220,38,38,0.3)',
-            }}>
-              <Share2 size={15} color="#fff" strokeWidth={2.5} />
-            </div>
-            <span style={{ fontSize:15, fontWeight:700, color:colors.gray[900] }}>
-              Compartilhar perfil
-            </span>
+      <div className="spm-veil" onClick={onClose} />
+      <div className="spm-box" role="dialog" aria-modal="true" aria-labelledby="spm-title">
+        <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:12, padding:'20px 24px 0' }}>
+          <div style={{ display:'flex', flexDirection:'column', gap:4, minWidth:0 }}>
+            <h2 id="spm-title" style={{ margin:0, fontFamily:typography.fontFamilyDisplay, fontSize:24, fontWeight:700, letterSpacing:'-0.03em' }}>Compartilhar perfil</h2>
+            <p style={{ margin:0, fontSize:14, color:INK2 }}>Quem abre o link ou lê o QR agenda direto com você.</p>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              width:28, height:28, borderRadius:'50%',
-              border:`1px solid ${colors.gray.borderMd}`,
-              background: colors.background.page,
-              display:'flex', alignItems:'center', justifyContent:'center',
-              cursor:'pointer', transition:`background ${transitions.fast}`,
-            }}
-            onMouseEnter={e => (e.currentTarget.style.background = colors.gray.hover)}
-            onMouseLeave={e => (e.currentTarget.style.background = colors.background.page)}
-          >
-            <X size={13} color={colors.gray.dimText} />
-          </button>
+          <button type="button" className="spm-close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </div>
 
-        {/* ── Body ── */}
-        <div style={{ padding:'20px 22px' }}>
-
-          {(loading || authLoading) ? (
-            <div style={{ display:'flex', justifyContent:'center', padding:'32px 0' }}>
-              <div style={{ width:20, height:20, borderRadius:'50%', border:`2px solid ${colors.red.subtle}`, borderTopColor: colors.red.DEFAULT, animation:'spin 0.7s linear infinite' }} />
-              <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-            </div>
-          ) : !slug ? (
-            <div style={{ textAlign:'center', padding:'24px 0', color:colors.gray.dimText, fontSize:14 }}>
-              Perfil público não configurado ainda.
-            </div>
-          ) : (
-            <>
-              {/* ── Link do perfil ── */}
-              <p style={{ fontSize:11, fontWeight:700, color:colors.gray.dimText, textTransform:'uppercase', letterSpacing:'.07em', margin:'0 0 8px' }}>
-                Link de agendamento
-              </p>
-              <div style={{
-                background:   colors.background.page,
-                border:       `1px solid ${colors.gray.borderMd}`,
-                borderRadius: 10,
-                display:      'flex',
-                alignItems:   'center',
-                gap:          8,
-                padding:      '10px 14px',
-              }}>
-                <Link2 size={14} color={colors.gray.dimText} strokeWidth={2} style={{ flexShrink:0 }} />
-                <span style={{
-                  flex:1, fontSize:13, color:colors.gray[700],
-                  overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
-                }}>
-                  {publicUrl}
-                </span>
-                <button
-                  onClick={handleCopy}
-                  style={{
-                    display:     'flex',
-                    alignItems:  'center',
-                    gap:         4,
-                    fontSize:    12,
-                    fontWeight:  600,
-                    color:       copied ? '#16a34a' : colors.red.DEFAULT,
-                    background:  'none',
-                    border:      'none',
-                    cursor:      'pointer',
-                    padding:     '3px 2px',
-                    whiteSpace:  'nowrap',
-                    transition:  `color ${transitions.fast}`,
-                    fontFamily:  typography.fontFamily,
-                  }}
-                >
-                  {copied
-                    ? <><Check size={13} strokeWidth={2.5} /> Copiado!</>
-                    : <><Copy  size={13} strokeWidth={2} />   Copiar</>
-                  }
+        {!slug ? (
+          <div style={{ padding:'24px', fontSize:15, color:INK2 }}>Seu link ainda não está pronto. Termine o cadastro do negócio e volte aqui.</div>
+        ) : (
+          <div className="spm-body">
+            {/* Cartaz */}
+            <div className="spm-poster">
+              <div className="spm-sheet">
+                {currentPoster
+                  ? <span role="img" aria-label={`Cartaz com o QR Code do link de agendamento da ${name}`} style={{ width:'100%', height:'100%', backgroundImage:`url("${currentPoster.src}")`, backgroundSize:'contain', backgroundRepeat:'no-repeat', backgroundPosition:'center' }} />
+                  : posterErr
+                    ? <span style={{ padding:16, fontSize:13, color:INK2, textAlign:'center' }}>{posterErr}</span>
+                    : <span aria-label="Gerando o cartaz" style={{ width:'60%', aspectRatio:'1', borderRadius:12, background:'#ececf0', animation:'spmPulse 1.2s ease-in-out infinite' }} />}
+              </div>
+              <div style={{ display:'flex', gap:8, width:'100%' }}>
+                {!inApp && (
+                  <button type="button" className="spm-btn spm-hide-m" style={{ flex:1, height:44 }} onClick={handlePrint} disabled={!currentPoster}>
+                    <Printer size={18} aria-hidden /> Imprimir
+                  </button>
+                )}
+                <button type="button" className="spm-btn" style={{ flex:1, height:44 }} onClick={handleDownload} disabled={!currentPoster}>
+                  <Download size={18} aria-hidden /> Baixar cartaz
                 </button>
               </div>
-              <p style={{ fontSize:12, color:colors.gray.dimText, margin:'7px 0 0', lineHeight:1.5 }}>
-                Envie para seus clientes agendarem diretamente com você.
-              </p>
+              <button type="button" className="spm-link" onClick={handleQrOnly} style={{ background:'none', border:'none', cursor:'pointer', padding:0, fontFamily:'inherit' }}>
+                <QrCode size={16} aria-hidden /> Baixar só o QR
+              </button>
+            </div>
 
-              {/* ── Divider ── */}
-              <div style={{ borderTop:`1px solid ${colors.gray.border}`, margin:'18px 0' }} />
-
-              {/* ── Compartilhar via ── */}
-              <p style={{ fontSize:11, fontWeight:700, color:colors.gray.dimText, textTransform:'uppercase', letterSpacing:'.07em', margin:'0 0 10px' }}>
-                Compartilhar via
-              </p>
-              <div style={{ display:'flex', gap:8 }}>
-                {/* WhatsApp */}
-                <button className="share-action-btn" onClick={handleWhatsApp}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" fill="#25D366"/>
-                    <path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.985-1.412A9.953 9.953 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a7.95 7.95 0 01-4.076-1.117l-.292-.173-3.032.859.862-3.013-.19-.309A7.96 7.96 0 014 12c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8z" fill="#25D366"/>
-                  </svg>
-                  <span>WhatsApp</span>
-                </button>
-
-                {/* Instagram */}
-                <button className="share-action-btn" onClick={handleInstagram}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad)"/>
-                    <circle cx="12" cy="12" r="4.5" stroke="white" strokeWidth="1.8" fill="none"/>
-                    <circle cx="17.2" cy="6.8" r="1.2" fill="white"/>
-                    <defs>
-                      <radialGradient id="igGrad" cx="30%" cy="107%" r="150%">
-                        <stop offset="0%"   stopColor="#ffd600"/>
-                        <stop offset="30%"  stopColor="#ff6d00"/>
-                        <stop offset="60%"  stopColor="#e1306c"/>
-                        <stop offset="85%"  stopColor="#833ab4"/>
-                        <stop offset="100%" stopColor="#405de6"/>
-                      </radialGradient>
-                    </defs>
-                  </svg>
-                  <span>Instagram</span>
-                </button>
-
-                {/* Copiar */}
-                <button className="share-action-btn" onClick={handleCopy}>
-                  {copied
-                    ? <Check size={22} color="#16a34a" strokeWidth={2.5} />
-                    : <Copy  size={22} color={colors.red.DEFAULT} strokeWidth={2} />
-                  }
-                  <span>{copied ? 'Copiado!' : 'Copiar link'}</span>
-                </button>
-              </div>
-
-              {/* ── Divider ── */}
-              <div style={{ borderTop:`1px solid ${colors.gray.border}`, margin:'18px 0' }} />
-
-              {/* ── QR Code ── */}
-              <p style={{ fontSize:11, fontWeight:700, color:colors.gray.dimText, textTransform:'uppercase', letterSpacing:'.07em', margin:'0 0 12px' }}>
-                QR Code do perfil
-              </p>
-              <div style={{ display:'flex', alignItems:'center', gap:16 }}>
-                {/* QR */}
-                <div style={{
-                  width:100, height:100, borderRadius:12,
-                  background: colors.background.page,
-                  border:`1px solid ${colors.gray.borderMd}`,
-                  display:'flex', alignItems:'center', justifyContent:'center',
-                  flexShrink:0, overflow:'hidden',
-                }}>
-                  {qrDataUrl
-                    ? <img src={qrDataUrl} alt="QR Code" width={84} height={84} style={{ borderRadius:6 }} />
-                    : <div style={{ width:20, height:20, borderRadius:'50%', border:`2px solid ${colors.gray.border}`, borderTopColor:colors.gray.dimText, animation:'spin 0.7s linear infinite' }} />
-                  }
+            {/* Link e envio */}
+            <div className="spm-col">
+              <span className="spm-lbl">Seu link</span>
+              <div style={{ display:'flex', flexDirection:'column', gap:12, padding:16, borderRadius:18, background:'#f5f5f7', border:'1px solid rgba(17,17,20,.07)' }}>
+                <div style={{ display:'flex', alignItems:'center', gap:12, minWidth:0 }}>
+                  {safeLogo
+                    ? <span aria-hidden style={{ width:44, height:44, flex:'none', borderRadius:14, backgroundImage:`url("${safeLogo}")`, backgroundSize:'cover', backgroundPosition:'center', border:'1px solid rgba(17,17,20,.08)' }} />
+                    : <span aria-hidden style={{ width:44, height:44, flex:'none', borderRadius:14, background:INK, color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontFamily:typography.fontFamilyDisplay, fontWeight:700, fontSize:16 }}>{initialsOf(name)}</span>}
+                  <span style={{ fontSize:15, fontWeight:700, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{name}</span>
                 </div>
-
-                {/* Texto + botão */}
-                <div style={{ flex:1 }}>
-                  <p style={{ fontSize:13, color:colors.gray.dimText, lineHeight:1.6, margin:'0 0 10px' }}>
-                    Coloque na vitrine ou cartão de visita para seus clientes escanearem.
-                  </p>
-                  <button
-                    onClick={handleDownloadQR}
-                    disabled={!qrDataUrl}
-                    style={{
-                      display:    'flex',
-                      alignItems: 'center',
-                      gap:        6,
-                      padding:    '8px 14px',
-                      borderRadius: 8,
-                      border:     `1px solid ${colors.gray.borderMd}`,
-                      background: colors.background.page,
-                      color:      colors.gray[700],
-                      fontSize:   12,
-                      fontWeight: 600,
-                      cursor:     qrDataUrl ? 'pointer' : 'not-allowed',
-                      opacity:    qrDataUrl ? 1 : 0.5,
-                      transition: `background ${transitions.fast}`,
-                      fontFamily: typography.fontFamily,
-                    }}
-                    onMouseEnter={e => { if (qrDataUrl) e.currentTarget.style.background = colors.gray.hover }}
-                    onMouseLeave={e => { e.currentTarget.style.background = colors.background.page }}
-                  >
-                    <Download size={13} strokeWidth={2} />
-                    Baixar QR Code
+                <div style={{ display:'flex', alignItems:'center', gap:10, padding:'6px 6px 6px 14px', borderRadius:14, background:'#fff', border:'1px solid rgba(17,17,20,.1)', minWidth:0 }}>
+                  <span style={{ flex:1, minWidth:0, fontFamily:typography.fontFamilyDisplay, fontSize:18, fontWeight:700, letterSpacing:'-0.02em', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', userSelect:'all' }}>{shownUrl}</span>
+                  <button type="button" className="spm-btn" style={{ height:44, flex:'none' }} onClick={handleCopy}>
+                    <Copy size={18} aria-hidden /> Copiar
                   </button>
                 </div>
               </div>
-            </>
-          )}
-        </div>
+
+              <span className="spm-lbl">Enviar</span>
+              {canShare && (
+                <button type="button" className="spm-btn spm-dark spm-share-m" onClick={handleShare}>
+                  <Share2 size={20} aria-hidden /> Compartilhar link
+                </button>
+              )}
+              <button type="button" className={`spm-btn ${canShare ? 'spm-hide-m' : ''} spm-dark`} onClick={handleWhatsApp}>
+                <WhatsAppGlyph /> Enviar no WhatsApp
+              </button>
+              <div style={{ display:'grid', gridTemplateColumns: canShare ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)', gap:10 }}>
+                <button type="button" className="spm-btn" onClick={handleInstagram}>
+                  <InstagramGlyph /> Instagram
+                </button>
+                {canShare && (
+                  <>
+                    <button type="button" className="spm-btn spm-hide-m" onClick={handleShare}>
+                      <Share2 size={18} aria-hidden /> Mais opções
+                    </button>
+                    <button type="button" className="spm-btn spm-share-m" onClick={handleWhatsApp}>
+                      <WhatsAppGlyph /> WhatsApp
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div aria-live="polite" style={{ minHeight: notice ? undefined : 0 }}>
+                {notice && (
+                  <div style={{ display:'flex', alignItems:'flex-start', gap:10, padding:'12px 14px', borderRadius:14, fontSize:14, fontWeight:600, lineHeight:1.4,
+                    background: notice.tone === 'ok' ? '#ecfdf5' : '#fef2f2', color: notice.tone === 'ok' ? '#0f6e56' : '#991b1b' }}>
+                    {notice.tone === 'ok' && <Check size={16} aria-hidden style={{ flex:'none', marginTop:2 }} />}
+                    <span>{notice.text}</span>
+                  </div>
+                )}
+              </div>
+
+              <a className="spm-link" href={fullUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={16} aria-hidden /> Ver como o cliente vê
+              </a>
+            </div>
+          </div>
+        )}
       </div>
-    </>
+    </div>
   )
 
-  if (typeof document === 'undefined') return null
   return createPortal(modal, document.body)
 }
