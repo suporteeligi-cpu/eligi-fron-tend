@@ -56,12 +56,32 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export interface PosterInput {
   businessName: string
+  /** Logo do negocio (URL nossa ou data:image). Sem logo ou se falhar: iniciais. */
+  logoUrl?:     string | null
   url:          string   // https://app.eligi.com.br/<slug>
   shownUrl:     string   // app.eligi.com.br/<slug>
 }
 
 /** Desenha o cartaz e devolve o PNG. Lanca se o navegador nao gerar a imagem. */
-export async function renderPoster({ businessName, url, shownUrl }: PosterInput): Promise<Blob> {
+/** Le o logo como imagem desenhavel. null se nao carregar (rede, CORS, formato). */
+async function loadLogo(logoUrl: string | null | undefined): Promise<ImageBitmap | null> {
+  if (!logoUrl || !/^(https:\/\/|data:image\/)/.test(logoUrl)) return null
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 6000)
+    const res = await fetch(logoUrl, { mode: 'cors', credentials: 'omit', signal: ctrl.signal })
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    if (!blob.type.startsWith('image/')) return null
+    return await createImageBitmap(blob)
+  } catch (e: unknown) {
+    console.warn('[share-poster] logo nao carregou, usando iniciais', e)
+    return null
+  }
+}
+
+export async function renderPoster({ businessName, url, shownUrl, logoUrl }: PosterInput): Promise<Blob> {
   const display = fontFamilyVar('--font-eligi-display', 'system-ui, sans-serif')
   const sans    = fontFamilyVar('--font-eligi-sans', 'system-ui, sans-serif')
   const mono    = fontFamilyVar('--font-eligi-mono', 'ui-monospace, monospace')
@@ -126,21 +146,41 @@ export async function renderPoster({ businessName, url, shownUrl }: PosterInput)
       }
     }
   }
-  // Iniciais no meio (cabe no que a correcao H recupera)
+  // Logo (ou iniciais) no meio: cabe no que a correcao H recupera.
   const badge = Math.round((qrBox - quiet * 2) * 0.22)
   const bx = W / 2 - badge / 2
   const by = qrY + qrBox / 2 - badge / 2
   ctx.fillStyle = '#ffffff'
   roundRect(ctx, bx - 14, by - 14, badge + 28, badge + 28, 34)
   ctx.fill()
-  ctx.fillStyle = INK
-  roundRect(ctx, bx, by, badge, badge, 28)
-  ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `700 ${Math.round(badge * 0.42)}px ${display}`
-  ctx.textBaseline = 'middle'
-  ctx.fillText(initialsOf(businessName), W / 2, by + badge / 2 + 4)
-  ctx.textBaseline = 'alphabetic'
+  const logo = await loadLogo(logoUrl)
+  if (logo) {
+    ctx.save()
+    roundRect(ctx, bx, by, badge, badge, 28)
+    ctx.clip()
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(bx, by, badge, badge)
+    // Preenche o quadrado (logo quadrado ou redondo) sem distorcer; cortes so nas sobras.
+    const scale = Math.max(badge / logo.width, badge / logo.height)
+    const dw = logo.width * scale
+    const dh = logo.height * scale
+    ctx.drawImage(logo, bx + (badge - dw) / 2, by + (badge - dh) / 2, dw, dh)
+    ctx.restore()
+    ctx.strokeStyle = 'rgba(17,17,20,0.12)'
+    ctx.lineWidth = 3
+    roundRect(ctx, bx, by, badge, badge, 28)
+    ctx.stroke()
+    logo.close()
+  } else {
+    ctx.fillStyle = INK
+    roundRect(ctx, bx, by, badge, badge, 28)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `700 ${Math.round(badge * 0.42)}px ${display}`
+    ctx.textBaseline = 'middle'
+    ctx.fillText(initialsOf(businessName), W / 2, by + badge / 2 + 4)
+    ctx.textBaseline = 'alphabetic'
+  }
 
   // Rodape
   ctx.fillStyle = MUTED
