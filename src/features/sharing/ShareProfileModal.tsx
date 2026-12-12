@@ -224,6 +224,7 @@ export default function ShareProfileModal({ onClose }: Props) {
         .spm-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:${INK};text-decoration:none}
         .spm-link:hover{text-decoration:underline}
         .spm-share-m{display:none}
+        .spm-only-m{display:none}
         @keyframes spmFade{from{opacity:0}to{opacity:1}}
         @keyframes spmIn{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
         @keyframes spmUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
@@ -235,6 +236,7 @@ export default function ShareProfileModal({ onClose }: Props) {
           .spm-poster{padding:16px}
           .spm-share-m{display:flex}
           .spm-hide-m{display:none}
+          .spm-only-m{display:inline}
         }
         @media (prefers-reduced-motion:reduce){.spm-veil,.spm-box{animation:none}}
       `}</style>
@@ -269,7 +271,7 @@ export default function ShareProfileModal({ onClose }: Props) {
                   </button>
                 )}
                 <button type="button" className="spm-btn" style={{ flex:1, height:44 }} onClick={handleDownload} disabled={!currentPoster}>
-                  <Download size={18} aria-hidden /> Baixar cartaz
+                  <Download size={18} aria-hidden /> <span style={{ whiteSpace:'nowrap' }}>Baixar<span className={inApp ? undefined : 'spm-only-m'}> cartaz</span></span>
                 </button>
               </div>
               <button type="button" className="spm-link" onClick={handleQrOnly} style={{ background:'none', border:'none', cursor:'pointer', padding:0, fontFamily:'inherit' }}>
