@@ -25,7 +25,8 @@ type Cat = { key: CatKey; label: string; when: string; who: string; icon: React.
 type Group = { title: string; cats: Cat[] }
 
 const DONO = 'Dono'
-const DONO_PROF = 'Dono e o profissional do horário'
+// @eligi:cfg-avisos-balcao — gerente e recepcao recebem todos os horarios (back 05812a4)
+const DONO_PROF = 'Dono, gerente, recepção e o profissional do horário'
 
 const GROUPS: Group[] = [
   { title: 'Agenda', cats: [
