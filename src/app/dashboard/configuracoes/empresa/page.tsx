@@ -11,7 +11,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlignLeft, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, Image as ImageIcon,
-  Loader2, MapPin, Palette, Share2, Store,
+  Images, Loader2, MapPin, Palette, Share2, Store,
 } from 'lucide-react'
 import api from '@/shared/lib/apiClient'
 import { typography } from '@/shared/theme'
@@ -31,7 +31,7 @@ import DiscoverCard, { type DiscoverStatus } from './components/DiscoverCard'
 import ProfileSheet from './components/ProfileSheet'
 import AddressEditor, { type AddressParts, type AddressView } from './components/AddressEditor'
 import {
-  AboutEditor, ColorsEditor, CoverEditor, LogoEditor, PhotosEditor, SocialsEditor, GALLERY_MAX,
+  AboutEditor, AmbientEditor, ColorsEditor, CoverEditor, LogoEditor, PhotosEditor, SocialsEditor, AMBIENT_MAX, GALLERY_MAX,
   coverLabel, normalizeInstagram, normalizeWebsite, socialErrors, type CropTarget, type SocialErrors,
 } from './components/ProfileEditors'
 import { PROFILE_CSS } from './components/profileStyles'
@@ -51,17 +51,19 @@ interface BusinessSettings {
   socials: BusinessSocials | null
   gallery: string[] | null
   galleryItems?: GalleryItemInit[] | null
+  ambientPhotos?: string[] | null // @eligi:ambient-settings (back antigo: ausente)
   discover?: DiscoverStatus | null
 }
 
-type SheetKey = 'logo' | 'cover' | 'about' | 'colors' | 'photos' | 'socials' | 'address' | 'preview'
+type SheetKey = 'logo' | 'cover' | 'about' | 'colors' | 'ambient' | 'photos' | 'socials' | 'address' | 'preview'
 
 const SHEET: Record<Exclude<SheetKey, 'address' | 'preview'>, { title: string; save: string; sections: ProfileSection[]; done: string }> = {
   logo: { title: 'Logo', save: 'Salvar logo', sections: ['images', 'theme'], done: 'Logo salvo' },
   cover: { title: 'Capa', save: 'Salvar capa', sections: ['images'], done: 'Capa salva' },
   about: { title: 'Sobre', save: 'Salvar texto', sections: ['profile'], done: 'Texto salvo' },
   colors: { title: 'Cores do link', save: 'Salvar cores', sections: ['theme'], done: 'Cores salvas' },
-  photos: { title: 'Fotos do espaço', save: 'Salvar fotos', sections: ['gallery'], done: 'Fotos salvas' },
+  ambient: { title: 'Fotos do espaço', save: 'Salvar fotos', sections: ['ambient'], done: 'Fotos do espaço salvas' },
+  photos: { title: 'Trabalhos', save: 'Salvar trabalhos', sections: ['gallery'], done: 'Trabalhos salvos' },
   socials: { title: 'Redes e contato', save: 'Salvar contatos', sections: ['profile'], done: 'Contatos salvos' },
 }
 
@@ -189,6 +191,7 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
     theme: data.theme, logo: data.logoUrl, cover: data.coverUrl, about: data.about,
     address: data.address, lat: data.lat, lng: data.lng, socials: data.socials,
     gallery: data.gallery, galleryItems: data.galleryItems ?? null,
+    ambientPhotos: data.ambientPhotos ?? null,
   })
   const [addr, setAddr] = useState<AddressView>(() => ({
     address: data.address, lat: data.lat, lng: data.lng,
@@ -275,6 +278,7 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
     const src = URL.createObjectURL(file)
     if (target === 'logo') setCrop({ src, aspect: 1, outW: 512, outH: 512, target })
     else if (target === 'cover') setCrop({ src, aspect: 16 / 9, outW: 1200, outH: 675, target })
+    else if (target === 'ambient') setCrop({ src, aspect: 4 / 3, outW: 1200, outH: 900, target })
     else setCrop({ src, aspect: 1, outW: 800, outH: 800, target })
   }
 
@@ -296,14 +300,22 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
       img.src = dataUrl
     } else if (target === 'cover') {
       draft.setCoverUrl(dataUrl)
+    } else if (target === 'ambient') {
+      draft.setAmbientPhotos((g) => [...g, dataUrl].slice(0, AMBIENT_MAX))
     } else {
       draft.setGallery((g) => [...g, dataUrl].slice(0, GALLERY_MAX))
     }
 
-    const kind: ImagePresetName = target === 'logo' ? 'logo' : target === 'cover' ? 'banner' : 'product'
+    const kind: ImagePresetName = target === 'logo' ? 'logo' : target === 'cover' || target === 'ambient' ? 'banner' : 'product'
     setUploading((n) => n + 1)
     try {
       const r = await uploadBlob(blob, kind, dataUrl)
+      if (!r.stored && target === 'ambient') {
+        // @eligi:ambient-so-bucket — o back so aceita foto do bucket; base64 seria recusado no salvar.
+        draft.setAmbientPhotos((g) => g.filter((x) => x !== dataUrl))
+        setUploadErr('A foto não subiu para o servidor de fotos. Tente de novo.')
+        return
+      }
       if (!r.stored) {
         setUploadErr('A imagem não subiu para o servidor de fotos. Ela fica salva assim mesmo, mas mais pesada.')
         return
@@ -311,12 +323,14 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
       // So troca se a imagem ainda e a que acabou de subir (a folha pode ter sido fechada).
       if (target === 'logo') draft.setLogoUrl((cur) => (cur === dataUrl ? r.value : cur))
       else if (target === 'cover') draft.setCoverUrl((cur) => (cur === dataUrl ? r.value : cur))
+      else if (target === 'ambient') draft.setAmbientPhotos((g) => g.map((x) => (x === dataUrl ? r.value : x)))
       else {
         draft.setGallery((g) => g.map((x) => (x === dataUrl ? r.value : x)))
         draft.moveGalleryPro(dataUrl, r.value)
       }
     } catch (e) {
       console.error('[perfil] envio de imagem', e)
+      if (target === 'ambient') draft.setAmbientPhotos((g) => g.filter((x) => x !== dataUrl))
       setUploadErr('Não foi possível enviar a imagem. Tente outra vez.')
     } finally {
       setUploading((n) => n - 1)
@@ -413,8 +427,16 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
           <Card icon={<AlignLeft size={18} />} cap="Sobre" onOpen={() => openSheet('about')} act={draft.about.trim() ? 'Mudar' : 'Escrever'}
             now={draft.about.trim() ? draft.about.trim().slice(0, 110) + (draft.about.trim().length > 110 ? '…' : '') : 'Vazio. Conte o que torna o atendimento especial.'}
             muted={!draft.about.trim()} />
-          <Card icon={<Camera size={18} />} cap="Fotos do espaço" onOpen={() => openSheet('photos')} act={draft.gallery.length ? 'Mudar' : 'Adicionar'}
-            now={draft.gallery.length ? `${draft.gallery.length} de ${GALLERY_MAX} fotos` : 'Nenhuma foto. O cliente quer ver o lugar.'}
+          <Card icon={<Camera size={18} />} cap="Fotos do espaço" onOpen={() => openSheet('ambient')} act={draft.ambientPhotos.length ? 'Mudar' : 'Adicionar'}
+            now={draft.ambientPhotos.length ? `${draft.ambientPhotos.length} de ${AMBIENT_MAX} fotos · a primeira é a capa do cartão` : 'Nenhuma foto. O cliente quer ver o lugar antes de ir.'}
+            muted={!draft.ambientPhotos.length}
+            side={draft.ambientPhotos.length > 0 ? (
+              <span className="pf-mini-photos" aria-hidden>
+                {draft.ambientPhotos.slice(0, 3).map((g, i) => <i key={i} style={{ backgroundImage: `url("${g}")` }} />)}
+              </span>
+            ) : undefined} />
+          <Card icon={<Images size={18} />} cap="Trabalhos" onOpen={() => openSheet('photos')} act={draft.gallery.length ? 'Mudar' : 'Adicionar'}
+            now={draft.gallery.length ? `${draft.gallery.length} de ${GALLERY_MAX} fotos de cortes e serviços` : 'Nenhum trabalho. Mostre cortes e serviços da equipe.'}
             muted={!draft.gallery.length}
             side={draft.gallery.length > 0 ? (
               <span className="pf-mini-photos" aria-hidden>
@@ -465,7 +487,7 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
         <ProfileSheet
           title={sheetCfg.title}
           onClose={closeSheet}
-          width={sheet === 'photos' || sheet === 'colors' ? 600 : 520}
+          width={sheet === 'photos' || sheet === 'ambient' || sheet === 'colors' ? 600 : 520}
           footer={
             <>
               {uploadErr && <div className="pf-note warn" role="alert">{uploadErr}</div>}
@@ -491,6 +513,16 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
           )}
           {sheet === 'about' && <AboutEditor value={draft.about} onChange={draft.setAbout} />}
           {sheet === 'colors' && <ColorsEditor theme={draft.theme} readability={readability} onSet={setTheme} onPreset={applyPreset} />}
+          {sheet === 'ambient' && (
+            <AmbientEditor photos={draft.ambientPhotos} selected={photoSel} onSelect={setPhotoSel} onPick={openCrop}
+              onRemove={(i) => draft.setAmbientPhotos((arr) => arr.filter((_, j) => j !== i))}
+              onMove={(from, to) => draft.setAmbientPhotos((arr) => {
+                const next = [...arr]
+                const [it] = next.splice(from, 1)
+                next.splice(to, 0, it)
+                return next
+              })} />
+          )}
           {sheet === 'photos' && (
             <PhotosEditor gallery={draft.gallery} pros={draft.pros} galleryPros={draft.galleryPros} selected={photoSel} onSelect={setPhotoSel}
               onPick={openCrop} onRemove={(i) => draft.setGallery((arr) => arr.filter((_, j) => j !== i))} onSetPro={draft.setGalleryPro} />
@@ -513,7 +545,7 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
           outWidth={crop.outW}
           outHeight={crop.outH}
           outType="image/webp"
-          title={crop.target === 'logo' ? 'Recortar logo' : crop.target === 'cover' ? 'Recortar capa' : 'Recortar foto'}
+          title={crop.target === 'logo' ? 'Recortar logo' : crop.target === 'cover' ? 'Recortar capa' : crop.target === 'ambient' ? 'Recortar foto do espaço' : 'Recortar foto'}
           onCancel={() => { URL.revokeObjectURL(crop.src); setCrop(null) }}
           onApply={(d, b) => void applyCrop(d, b)}
         />

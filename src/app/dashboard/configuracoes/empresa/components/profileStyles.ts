@@ -128,6 +128,10 @@ export const PROFILE_CSS = (t: Typo) => `
 .pf-photo.add{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:1.5px dashed #cfcfd6; background:#fafafb; color:${INK_2}; font-size:13px; font-weight:500; cursor:pointer; box-shadow:none; }
 .pf-photo.add:focus-within{ outline:2px solid #dc2626; outline-offset:2px; }
 .pf-photo-panel .pf-btn.danger{ margin-top:12px; }
+/* @eligi:ambient-css — fotos do espaco em 4:3 */
+.pf-photos.amb{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (min-width:560px){ .pf-photos.amb{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.pf-photos.amb .pf-photo{ aspect-ratio:4/3; }
 
 /* endereco */
 .addr-grid{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); column-gap:10px; }

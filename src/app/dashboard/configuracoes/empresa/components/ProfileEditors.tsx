@@ -3,7 +3,7 @@
 // @eligi:perfil-editores — o miolo de cada folha de Perfil e endereco.
 // Componentes controlados: o rascunho mora no useBusinessProfileDraft (pagina).
 
-import { Check, ImagePlus, Instagram, Globe, Phone, Trash2, Upload, User } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Instagram, Globe, Phone, Star, Trash2, Upload, User } from 'lucide-react'
 import {
   COVER_PRESETS,
   coverBackground,
@@ -16,8 +16,9 @@ import {
 import { ColorsFields } from '@/features/settings/components/ProfileFields'
 import type { GalleryPro } from '@/features/settings/hooks/useBusinessProfileDraft'
 
-export type CropTarget = 'logo' | 'cover' | 'gallery'
+export type CropTarget = 'logo' | 'cover' | 'gallery' | 'ambient'
 export const GALLERY_MAX = 12 // espelha GALLERY_MAX do back (shared/theme)
+export const AMBIENT_MAX = 8 // espelha AMBIENT_MAX do back (shared/theme)
 export const ABOUT_MAX = 1500 // espelha sanitizeAbout do back
 
 function FilePick({ label, target, onPick, className = 'pf-btn' }: {
@@ -236,7 +237,7 @@ export function PhotosEditor({ gallery, pros, galleryPros, selected, onSelect, o
   const current = selUrl ? galleryPros[selUrl] ?? null : null
   return (
     <div>
-      <p className="pf-p">O cliente vê antes de agendar. Toque numa foto para dizer quem fez ou para tirar.</p>
+      <p className="pf-p">Cortes e serviços que a equipe fez. Aparecem em bolinhas no seu cartão do Eligi Cliente e no seu link. Toque numa foto para dizer quem fez ou para tirar.</p>
       <div className="pf-photos">
         {gallery.map((g, i) => {
           const pid = galleryPros[g] ?? null
@@ -279,6 +280,70 @@ export function PhotosEditor({ gallery, pros, galleryPros, selected, onSelect, o
             <p className="pf-help" style={{ marginTop: 0 }}>Ninguém da equipe atende pelo link ainda. Quem fez a foto aparece aqui quando houver.</p>
           )}
           <p className="pf-help">Com o nome, o cliente vê de quem é o trabalho e já agenda com essa pessoa.</p>
+          <button type="button" className="pf-btn danger" onClick={() => { onRemove(sel); onSelect(null) }}>
+            <Trash2 size={16} aria-hidden /> Tirar esta foto
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------- FOTOS DO ESPACO ---------- */
+// @eligi:ambient-editor — fachada, cadeiras, recepcao. A 1a e a foto grande do
+// cartao em "Perto de voce". Trabalhos (cortes) ficam na galeria, nao aqui.
+export function AmbientEditor({ photos, selected, onSelect, onPick, onRemove, onMove }: {
+  photos: string[]
+  selected: number | null
+  onSelect: (i: number | null) => void
+  onPick: (f: File, t: CropTarget) => void
+  onRemove: (i: number) => void
+  onMove: (from: number, to: number) => void
+}) {
+  const sel = selected !== null && selected < photos.length ? selected : null
+  return (
+    <div>
+      <p className="pf-p">Mostre o lugar: fachada, cadeiras, recepção. A primeira foto aparece grande no seu cartão em “Perto de você”, no Eligi Cliente.</p>
+      <div className="pf-photos amb">
+        {photos.map((g, i) => (
+          <button key={`${i}-${g.slice(-24)}`} type="button" className="pf-photo" aria-pressed={sel === i}
+            aria-label={`Foto ${i + 1}${i === 0 ? ', capa do cartão' : ''}`} onClick={() => onSelect(sel === i ? null : i)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={g} alt="" />
+            {i === 0 && <span className="pf-photo-who">Capa</span>}
+          </button>
+        ))}
+        {photos.length < AMBIENT_MAX && (
+          <label className="pf-photo add">
+            <ImagePlus size={20} aria-hidden />
+            <span>Adicionar</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f, 'ambient'); e.target.value = '' }} />
+          </label>
+        )}
+      </div>
+      <p className="pf-help">{photos.length} de {AMBIENT_MAX} fotos. Cada uma é recortada em 4:3. Prefira foto clara, de dia, sem texto por cima.</p>
+
+      {sel !== null && (
+        <div className="pf-block pf-photo-panel">
+          <span className="pf-lb">Foto {sel + 1}{sel === 0 ? ' · capa do cartão' : ''}</span>
+          <div className="pf-row">
+            {sel > 0 && (
+              <button type="button" className="pf-btn" onClick={() => { onMove(sel, 0); onSelect(0) }}>
+                <Star size={16} aria-hidden /> Usar como capa
+              </button>
+            )}
+            {sel > 0 && (
+              <button type="button" className="pf-btn" aria-label="Mover para a esquerda" onClick={() => { onMove(sel, sel - 1); onSelect(sel - 1) }}>
+                <ArrowLeft size={16} aria-hidden />
+              </button>
+            )}
+            {sel < photos.length - 1 && (
+              <button type="button" className="pf-btn" aria-label="Mover para a direita" onClick={() => { onMove(sel, sel + 1); onSelect(sel + 1) }}>
+                <ArrowRight size={16} aria-hidden />
+              </button>
+            )}
+          </div>
           <button type="button" className="pf-btn danger" onClick={() => { onRemove(sel); onSelect(null) }}>
             <Trash2 size={16} aria-hidden /> Tirar esta foto
           </button>

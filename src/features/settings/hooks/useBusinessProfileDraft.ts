@@ -57,17 +57,18 @@ function isEquipeRow(x: unknown): x is EquipeRow {
   return typeof o.id === 'string' && typeof o.name === 'string'
 }
 
-export type ProfileSection = 'theme' | 'images' | 'profile' | 'gallery'
+export type ProfileSection = 'theme' | 'images' | 'profile' | 'gallery' | 'ambient'
 export type SectionStatus = 'idle' | 'saving' | 'saved' | 'error'
 
-export const PROFILE_SECTIONS: ProfileSection[] = ['theme', 'images', 'profile', 'gallery']
+export const PROFILE_SECTIONS: ProfileSection[] = ['theme', 'images', 'profile', 'gallery', 'ambient']
 
 /** Rotulo em portugues de cada secao, para mensagens de erro na UI. */
 export const SECTION_LABEL: Record<ProfileSection, string> = {
   theme: 'cores',
   images: 'logo e capa',
   profile: 'sobre, endereço e redes',
-  gallery: 'fotos',
+  gallery: 'trabalhos',
+  ambient: 'fotos do espaço',
 }
 
 type StatusMap = Record<ProfileSection, SectionStatus>
@@ -78,6 +79,7 @@ const IDLE_STATUS: StatusMap = {
   images: 'idle',
   profile: 'idle',
   gallery: 'idle',
+  ambient: 'idle',
 }
 
 const NO_ERRORS: ErrorMap = {
@@ -85,6 +87,7 @@ const NO_ERRORS: ErrorMap = {
   images: null,
   profile: null,
   gallery: null,
+  ambient: null,
 }
 
 export interface BusinessProfileDraftInit {
@@ -98,6 +101,7 @@ export interface BusinessProfileDraftInit {
   socials?: BusinessSocials | null
   gallery?: string[] | null
   galleryItems?: GalleryItemInit[] | null // @eligi:gpro-init
+  ambientPhotos?: string[] | null // @eligi:ambient-init
 }
 
 function messageOf(err: unknown): string {
@@ -117,6 +121,9 @@ export function useBusinessProfileDraft(init: BusinessProfileDraftInit) {
   const [lng, setLng] = useState<number | null>(init.lng ?? null)
   const [socials, setSocials] = useState<BusinessSocials>(init.socials ?? {})
   const [gallery, setGallery] = useState<string[]>(init.gallery ?? [])
+  // @eligi:ambient-estado — fotos do espaco (ate 8, a 1a e a capa do cartao).
+  // So URL do bucket: o back recusa base64 (422 AMBIENT_INVALID_PHOTO).
+  const [ambientPhotos, setAmbientPhotos] = useState<string[]>(init.ambientPhotos ?? [])
 
   // @eligi:gpro-estado
   // Profissional de cada foto, chaveado pela URL (a lista `gallery` continua
@@ -182,6 +189,7 @@ export function useBusinessProfileDraft(init: BusinessProfileDraftInit) {
           socials,
         }
       }
+      if (section === 'ambient') return { photos: ambientPhotos } // @eligi:ambient-body
       // @eligi:gpro-body
       // `items` e o contrato novo; `gallery` vai junto para o back antigo
       // (que ignora `items`) nao interpretar o corpo como galeria vazia.
@@ -190,7 +198,7 @@ export function useBusinessProfileDraft(init: BusinessProfileDraftInit) {
         items: gallery.map((url) => ({ url, professionalId: galleryPros[url] ?? null })),
       }
     },
-    [theme, logoUrl, coverUrl, about, socials, gallery, galleryPros],
+    [theme, logoUrl, coverUrl, about, socials, gallery, galleryPros, ambientPhotos],
   )
 
   /** Salva UMA secao. Devolve true em sucesso. Nunca lanca. */
@@ -227,12 +235,12 @@ export function useBusinessProfileDraft(init: BusinessProfileDraftInit) {
   // @eligi:draft-snapshot — ao abrir uma folha guarda o rascunho; fechar sem
   // salvar volta a ele (senao a previa mostraria o que nao foi gravado).
   const snapshot = useCallback(() => ({
-    theme, logoUrl, coverUrl, about, socials, gallery, galleryPros,
-  }), [theme, logoUrl, coverUrl, about, socials, gallery, galleryPros])
+    theme, logoUrl, coverUrl, about, socials, gallery, galleryPros, ambientPhotos,
+  }), [theme, logoUrl, coverUrl, about, socials, gallery, galleryPros, ambientPhotos])
 
   const restore = useCallback((s: ReturnType<typeof snapshot>) => {
     setTheme(s.theme); setLogoUrl(s.logoUrl); setCoverUrl(s.coverUrl); setAbout(s.about)
-    setSocials(s.socials); setGallery(s.gallery); setGalleryPros(s.galleryPros)
+    setSocials(s.socials); setGallery(s.gallery); setGalleryPros(s.galleryPros); setAmbientPhotos(s.ambientPhotos)
   }, [])
 
   const busy = useMemo(
@@ -255,6 +263,7 @@ export function useBusinessProfileDraft(init: BusinessProfileDraftInit) {
     lng, setLng,
     socials, setSocials,
     gallery, setGallery,
+    ambientPhotos, setAmbientPhotos, // @eligi:ambient-retorno
     galleryPros, setGalleryPro, moveGalleryPro, pros, // @eligi:gpro-retorno
     snapshot, restore, // @eligi:draft-snapshot-retorno
     status, errors, busy, failed,
