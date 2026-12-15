@@ -31,6 +31,7 @@ import MissionCard from '@/features/onboarding/components/MissionCard' // @eligi
 import { useOnboardingChecklist } from '@/features/dashboard/hooks/useOnboardingChecklist'
 import PeriodSelector       from './components/PeriodSelector'
 import OverdueBanner        from './components/OverdueBanner' // @eligi:odue-banner-import
+import AmbientPhotosPrompt  from './components/AmbientPhotosPrompt' // @eligi:ambient-prompt-import
 import { VG, VG_CSS } from './vgStyles'
 
 // ─── helpers ───────────────────────────────────────────────────────────────
@@ -241,6 +242,8 @@ export default function DashboardPage() {
 
       {/* @eligi:odue-banner-use — mensalidade vencida dentro da tolerancia (so o dono) */}
       <OverdueBanner />
+      {/* @eligi:ambient-prompt-use — pede as fotos do espaco (so o dono, sem foto) */}
+      {authUser?.role === 'BUSINESS_OWNER' && authUser.id && <AmbientPhotosPrompt userId={authUser.id} />}
 
       <header className="vg-head">
         <div style={{ minWidth: 0 }}>

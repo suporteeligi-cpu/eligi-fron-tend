@@ -208,7 +208,13 @@ function ProfileScreen({ data }: { data: BusinessSettings }) {
     return () => { vivo = false }
   }, [])
 
-  const [sheet, setSheet] = useState<SheetKey | null>(null)
+  // @eligi:ambient-abrir — o aviso da Visao geral chega com ?abrir=fotos-espaco e ja abre a folha.
+  const [sheet, setSheet] = useState<SheetKey | null>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('abrir') === 'fotos-espaco' ? 'ambient' : null)
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    if (u.searchParams.has('abrir')) { u.searchParams.delete('abrir'); window.history.replaceState(null, '', u.toString()) }
+  }, [])
   const snapRef = useRef<ReturnType<typeof draft.snapshot> | null>(null)
   const [extracted, setExtracted] = useState<string[]>([])
   const [crop, setCrop] = useState<CropState>(null)
