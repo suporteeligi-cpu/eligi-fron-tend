@@ -378,6 +378,9 @@ function ClientSearchSheet({ selected, onSelect, onClose, onCreateNew }: {
   const [query,   setQuery]   = useState('')
   const [clients, setClients] = useState<ClientRow[]>([])
   const [loading, setLoading] = useState(false)
+  // @eligi:client-search-error — falha da API nao pode parecer "Nenhum cliente ainda"
+  const [failed,  setFailed]  = useState(false)
+  const [retry,   setRetry]   = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef  = useRef<HTMLDivElement>(null)
   const isMobile = useIsMobile()
@@ -391,11 +394,12 @@ function ClientSearchSheet({ selected, onSelect, onClose, onCreateNew }: {
         const res  = await api.get('/clients',{params:{search:query||undefined,limit:60}})
         const data = res.data?.data??res.data
         setClients(data.clients??[])
-      } catch (err) { setClients([]); console.error('[ClientSearch] GET /clients falhou:', err) }
+        setFailed(false)
+      } catch (err) { setClients([]); setFailed(true); console.error('[ClientSearch] GET /clients falhou:', err) }
       finally  { setLoading(false) }
     }, 300)
     return () => clearTimeout(t)
-  }, [query])
+  }, [query, retry])
 
   const style = isMobile ? {
     position:'fixed' as const, left:0, right:0, bottom:0, height:'92dvh',
@@ -476,6 +480,18 @@ function ClientSearchSheet({ selected, onSelect, onClose, onCreateNew }: {
         <div ref={listRef} style={{flex:1,overflowY:'auto',position:'relative'}}>
           {loading ? (
             <div style={{padding:32,textAlign:'center',color:colors.gray.dimText,fontSize:14.5}}>Buscando...</div>
+          ) : failed ? (
+            <div role="alert" style={{padding:'44px 24px',textAlign:'center'}}>
+              <div style={{fontSize:18,fontWeight:700,letterSpacing:'-0.02em',color:colors.gray[900],marginBottom:6}}>
+                Não foi possível carregar os clientes
+              </div>
+              <p style={{margin:'0 0 20px',fontSize:14.5,color:colors.gray.dimText,lineHeight:1.55}}>
+                Confira a internet e tente de novo.
+              </p>
+              <button onClick={()=>setRetry(n=>n+1)} style={{minHeight:48,padding:'0 22px',borderRadius:14,border:'none',background:'#111114',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',fontFamily:typography.fontFamily}}>
+                Tentar de novo
+              </button>
+            </div>
           ) : clients.length===0 ? (
             <div style={{padding:'44px 24px',textAlign:'center'}}>
               <Search size={36} color={colors.gray.borderMd} strokeWidth={1.5} style={{margin:'0 auto 14px'}}/>
