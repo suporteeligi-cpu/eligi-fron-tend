@@ -25,6 +25,7 @@ import {
   formatBRL, PAYMENT_METHOD_LABEL, PAYMENT_METHOD_ICON, PAYMENT_METHOD_ORDER,
 } from '@/features/sales/utils/format'
 import { parseMoneyInput, round2, discountPercentLabel } from '@/features/sales/utils/discount'
+import type { PackageCoverEntry } from '@/features/sales/utils/packageNow'
 import { C } from '../ui'
 
 const NUM_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'] as const
@@ -32,6 +33,7 @@ const NUM_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'] 
 interface Props {
   sale:     Sale
   isMobile: boolean
+  packageCover?: PackageCoverEntry[] // @eligi:pkgnow-pay - servicos pagos pelo pacote desta venda
   onClose:  () => void
   onPaid:   (saleConfirmed: Sale) => void
 }
@@ -47,7 +49,7 @@ function toInput(v: number): string {
   return v > 0 ? v.toFixed(2).replace('.', ',') : ''
 }
 
-export default function PaymentModal({ sale, isMobile, onClose, onPaid }: Props) {
+export default function PaymentModal({ sale, isMobile, packageCover, onClose, onPaid }: Props) {
   const total = round2(sale.total)
   const [payments,   setPayments]   = useState<PaymentRow[]>(() => [
     { method: 'CASH', amount: toInput(total), reference: '', touched: false },
@@ -144,7 +146,7 @@ export default function PaymentModal({ sale, isMobile, onClose, onPaid }: Props)
     }
     try {
       setConfirming(true)
-      const res = await api.post(`/sales/${sale.id}/confirm`, { payments: lines })
+      const res = await api.post(`/sales/${sale.id}/confirm`, { payments: lines, packageCover })
       const confirmed: Sale = res.data?.data ?? res.data
       // @eligi:nfse-switch - nota depois do confirm, isolada: falha nao trava o caixa.
       if (emitNfse) {

@@ -44,6 +44,10 @@ export interface SaleItem {
     status:      PackageCardStatus
   } | null
 
+  appliedClubSubscriptionId?: string | null
+  // @eligi:pkgnow-type-flag - so na tela: pago pelo pacote vendido nesta mesma venda
+  coveredBySalePackage?: boolean
+
   // ⭐ Item de assinatura / coberto por assinatura
   membershipId?:            string | null
   appliedMembershipCardId?: string | null
@@ -80,6 +84,7 @@ export interface SaleItem {
     color: string | null
     validityType?:  ValidityType
     validityValue?: number | null
+    items?: Array<{ serviceId: string; quantity: number }> // @eligi:pkgnow-type-items
   } | null
   membership?: {
     id:    string
