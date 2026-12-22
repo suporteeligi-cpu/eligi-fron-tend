@@ -28,6 +28,7 @@ import {
   DiscountUnit, parseMoneyInput, checkDiscount, discountToBRL, discountPercentLabel, brlToInput,
   commissionedItems, discountPayerLabel, type DiscountPayer, // @eligi:dcm-cart-import
 } from '@/features/sales/utils/discount'
+import { planPackageNow, applyPackagePlan } from '@/features/sales/utils/packageNow' // @eligi:pkgnow-cart-import
 import DiscountPayerSheet from './DiscountPayerSheet'
 import { C } from '../ui'
 import ClientPicker from './ClientPicker'
@@ -54,10 +55,17 @@ function apiError(err: unknown, fallback: string): string {
 }
 
 export default function CartPanel({
-  sale, professionals, isMobile,
+  sale: savedSale, professionals, isMobile,
   onSaleUpdated, onSaleClosed,
 }: Props) {
   const router = useRouter()
+  // @eligi:pkgnow-cart - pacote vendido nesta venda ja paga os servicos dela.
+  // `sale` e a venda como vai ser cobrada; `savedSale` e a do banco. Ligado por
+  // padrao; a chave desliga (cliente que quer guardar o pacote para depois).
+  const [usePackageNow, setUsePackageNow] = useState(true)
+  const packagePlan = planPackageNow(savedSale.items)
+  const activePlan  = usePackageNow ? packagePlan : null
+  const sale        = applyPackagePlan(savedSale, activePlan)
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null)
   const [notes, setNotes] = useState(sale.notes ?? '')
   const [showPayment, setShowPayment] = useState(false)
@@ -81,7 +89,7 @@ export default function CartPanel({
   const [askPayer, setAskPayer] = useState<{ value: number; current: DiscountPayer | null } | null>(null)
   const payerResolveRef = useRef<((m: DiscountPayer | null) => void) | null>(null)
   const latestSaleRef = useRef<Sale>(sale)
-  useEffect(() => { latestSaleRef.current = sale }, [sale])
+  useEffect(() => { latestSaleRef.current = applyPackagePlan(savedSale, usePackageNow ? planPackageNow(savedSale.items) : null) }, [savedSale, usePackageNow])
 
   // Cartoes do cliente (decide se mostra "Usar pacote/assinatura/clube")
   const [activeCards, setActiveCards] = useState<PackageCardLite[]>([])
@@ -205,9 +213,10 @@ export default function CartPanel({
       try {
         const body = mode ? { discount: value, discountCommissionMode: mode } : { discount: value }
         const res = await api.patch(`/sales/${sale.id}`, body)
-        const data: Sale = res.data?.data ?? res.data
+        const saved: Sale = res.data?.data ?? res.data
+        const data = applyPackagePlan(saved, usePackageNow ? planPackageNow(saved.items) : null) // @eligi:pkgnow-cart-save
         latestSaleRef.current = data
-        onSaleUpdated(data)
+        onSaleUpdated(saved)
         setDiscountUnit('BRL')
         setDiscountInput(brlToInput(data.discount))
         setDiscountError(null)
@@ -310,7 +319,7 @@ export default function CartPanel({
   // Venda R$ 0 (tudo coberto por pacote/assinatura/desconto): fecha sem modal.
   async function confirmFree(target: Sale) {
     try {
-      const res = await api.post(`/sales/${target.id}/confirm`, {})
+      const res = await api.post(`/sales/${target.id}/confirm`, { packageCover: activePlan?.cover })
       const confirmed: Sale = res.data?.data ?? res.data
       onSaleUpdated(confirmed)
       setReceiptSale(confirmed)
@@ -338,11 +347,14 @@ export default function CartPanel({
       && it.service?.priceMode === 'FROM'
       && it.priceOverridden !== true
       && it.appliedPackageCardId == null
-      && it.appliedMembershipCardId == null,
+      && it.appliedMembershipCardId == null
+      && it.coveredBySalePackage !== true,
   )
   // @eligi:svc-prof-gate - servico sem profissional nao gera comissao; o back recusa.
   const missingProfItems = sale.items.filter(it => it.type === 'SERVICE' && !it.professionalId)
-  const canCheckout = sale.items.length > 0 && pendingPriceItems.length === 0 && missingProfItems.length === 0
+  // @eligi:pkgnow-client-gate - o cartao do pacote precisa de um cliente; o back recusa.
+  const missingClient = sale.clientId == null && sale.items.some(it => it.type === 'PACKAGE')
+  const canCheckout = sale.items.length > 0 && pendingPriceItems.length === 0 && missingProfItems.length === 0 && !missingClient
   const isFreeCheckout = sale.total <= 0.005 && sale.items.length > 0
 
   const canUsePackage = sale.clientId != null && activeCards.length > 0
@@ -360,6 +372,7 @@ export default function CartPanel({
         <PaymentModal
           sale={sale}
           isMobile={isMobile}
+          packageCover={activePlan?.cover}
           onClose={() => setShowPayment(false)}
           onPaid={(confirmed) => {
             onSaleUpdated(confirmed)
@@ -505,6 +518,7 @@ export default function CartPanel({
                   onRemovePackage={() => removePackageFromItem(item.id)}
                   onRemoveMembership={() => removeMembershipFromItem(item.id)}
                   suggestion={(() => {
+                    if (item.coveredBySalePackage) return null
                     const s = sale.packageSuggestions?.find(ps => ps.saleItemId === item.id)
                     return s ? { cardNumber: s.cardNumber, packageName: s.packageName, remaining: s.remaining } : null
                   })()}
@@ -514,6 +528,38 @@ export default function CartPanel({
               </div>
             ))}
           </>
+        )
+
+        // @eligi:pkgnow-cart-ui - chave "usar o pacote agora"
+        const packageNowBlock = packagePlan && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={usePackageNow}
+            onClick={() => setUsePackageNow(v => !v)}
+            disabled={busy}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', minHeight: 56, width: '100%',
+              borderRadius: 12, border: `1px solid ${C.line2}`, background: usePackageNow ? C.okBg : C.card,
+              cursor: busy ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'inherit', flexShrink: 0,
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: C.ink }}>Usar o pacote agora</span>
+              <span style={{ display: 'block', fontSize: 12, color: C.ink2, marginTop: 2 }}>
+                {usePackageNow
+                  ? `Baixa ${packagePlan.usedQty} de ${packagePlan.totalQty} do ${packagePlan.packageName}. A comissão continua normal.`
+                  : 'Desligado: os serviços de hoje são cobrados à parte.'}
+              </span>
+            </span>
+            <span aria-hidden="true" style={{
+              width: 44, height: 26, borderRadius: 999, flexShrink: 0, padding: 3, boxSizing: 'border-box',
+              background: usePackageNow ? C.ok : C.line2, display: 'flex',
+              justifyContent: usePackageNow ? 'flex-end' : 'flex-start',
+            }}>
+              <span style={{ width: 20, height: 20, borderRadius: '50%', background: C.card }} />
+            </span>
+          </button>
         )
 
         const notesBlock = sale.items.length > 0 && (
@@ -734,6 +780,12 @@ export default function CartPanel({
 
         const hints = (
           <>
+            {missingClient && (
+              <div role="status" style={{
+                padding: '8px 12px', background: C.warn.bg, border: `1px solid ${C.warn.border}`,
+                borderRadius: 10, fontSize: 12, color: C.warn.text,
+              }}>Escolha o cliente para vender o pacote.</div>
+            )}
             {missingProfItems.length > 0 && (
               <div role="status" style={{
                 padding: '8px 12px', background: C.warn.bg, border: `1px solid ${C.warn.border}`,
@@ -783,6 +835,7 @@ export default function CartPanel({
               }}>
                 {headBlock}
                 {itemsBlock}
+                {packageNowBlock}
                 {discountRow}
                 {payerLine /* @eligi:dcm-cart-linemob */}
                 {notesBlock}
@@ -855,6 +908,7 @@ export default function CartPanel({
               display: 'flex', flexDirection: 'column', gap: 8,
             }}>
               {itemsBlock}
+              {packageNowBlock}
               {notesBlock}
             </div>
             <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

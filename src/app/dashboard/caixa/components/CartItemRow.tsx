@@ -56,7 +56,10 @@ export default function CartItemRow({
   // Coberturas (R$0)
   const hasPackageApplied    = item.appliedPackageCardId != null
   const hasMembershipApplied = item.appliedMembershipCardId != null
-  const isCovered            = hasPackageApplied || hasMembershipApplied
+  const paidBySalePackage    = item.coveredBySalePackage === true // @eligi:pkgnow-row
+  const isCovered            = hasPackageApplied || hasMembershipApplied || paidBySalePackage
+  // Quantidade e profissional so travam na cobertura ja gravada (saldo reservado).
+  const isLocked             = hasPackageApplied || hasMembershipApplied
 
   // @eligi:pricemode-cart-state
   // `priceOverridden` significa "alguem digitou este valor" — ver updateItem no
@@ -260,6 +263,17 @@ export default function CartItemRow({
         </div>
       )}
 
+      {/* @eligi:pkgnow-row-badge - pago pelo pacote que esta sendo vendido agora */}
+      {paidBySalePackage && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px',
+          background: C.okBg, borderRadius: 8,
+        }}>
+          <Layers size={13} color={C.okInk} strokeWidth={2.4} />
+          <span style={{ fontSize: 12, fontWeight: 600, color: C.okInk }}>Pago pelo pacote desta venda</span>
+        </div>
+      )}
+
       {/* ⭐ Badge "coberto por assinatura" + remover só a assinatura */}
       {hasMembershipApplied && (
         <div style={{
@@ -435,14 +449,14 @@ export default function CartItemRow({
         }}>
           <button
             onClick={() => item.quantity > 1 && onChangeQty(item.quantity - 1)}
-            disabled={disabled || item.quantity <= 1 || isCovered}
+            disabled={disabled || item.quantity <= 1 || isLocked}
             aria-label="Diminuir"
             style={{
               width: isMobile ? 36 : 26, height: isMobile ? 36 : 26, borderRadius: 6,
               border: 'none', background: 'transparent',
-              cursor: (disabled || item.quantity <= 1 || isCovered) ? 'not-allowed' : 'pointer',
+              cursor: (disabled || item.quantity <= 1 || isLocked) ? 'not-allowed' : 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              opacity: (disabled || item.quantity <= 1 || isCovered) ? 0.3 : 1,
+              opacity: (disabled || item.quantity <= 1 || isLocked) ? 0.3 : 1,
               color: colors.gray[700],
               WebkitTapHighlightColor: 'transparent',
             }}
@@ -457,14 +471,14 @@ export default function CartItemRow({
           }}>{item.quantity}</span>
           <button
             onClick={() => onChangeQty(item.quantity + 1)}
-            disabled={disabled || isCovered}
+            disabled={disabled || isLocked}
             aria-label="Aumentar"
             style={{
               width: isMobile ? 36 : 26, height: isMobile ? 36 : 26, borderRadius: 6,
               border: 'none', background: 'transparent',
-              cursor: (disabled || isCovered) ? 'not-allowed' : 'pointer',
+              cursor: (disabled || isLocked) ? 'not-allowed' : 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              opacity: (disabled || isCovered) ? 0.3 : 1,
+              opacity: (disabled || isLocked) ? 0.3 : 1,
               color: colors.gray[700],
               WebkitTapHighlightColor: 'transparent',
             }}
@@ -480,7 +494,7 @@ export default function CartItemRow({
             value={item.professionalId ?? null}
             onChange={onChangeProf}
             label="Profissional do item"
-            disabled={disabled || (isCovered && !!item.professionalId) /* @eligi:svc-prof-covered */}
+            disabled={disabled || (isLocked && !!item.professionalId) /* @eligi:svc-prof-covered */}
             allowNone={!isCheckoutOnly}
             compact
           />

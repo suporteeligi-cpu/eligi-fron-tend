@@ -357,6 +357,20 @@ export const HELP_TOPICS: HelpTopic[] = [
         keywords: ['desconto', 'abatimento', 'promoção'],
       },
       {
+        // @eligi:pkgnow-help
+        id: 'vender-pacote-e-usar', roles: CASHIER,
+        ask: 'O cliente comprou o pacote hoje e já quer usar',
+        title: 'Vender o pacote e já usar hoje',
+        steps: [
+          'Abra a cobrança do atendimento e deixe os serviços de hoje na comanda.',
+          'Adicione o pacote na mesma comanda.',
+          'Confira a chave "Usar o pacote agora": os serviços ficam R$ 0 e o total vira o valor do pacote.',
+          'Cobre. O saldo já sai descontado e a comissão vai para quem atendeu.',
+        ],
+        href: '/dashboard/caixa', hrefLabel: 'Abrir Caixa',
+        keywords: ['pacote', 'baixa', 'vender pacote', 'usar hoje', 'descontar'],
+      },
+      {
         id: 'usar-pacote', roles: CASHIER,
         ask: 'Quero usar o pacote, a assinatura ou o clube do cliente',
         title: 'Usar pacote, assinatura ou clube',
