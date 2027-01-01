@@ -25,30 +25,18 @@ export function FlameIcon({ size = 22, color = XH.flame, className }: { size?: n
 }
 
 export const XH_CSS = `
-.xh-root *, .xh-sheet *, .xh-pill *{ box-sizing:border-box; }
+.xh-root *, .xh-sheet *{ box-sizing:border-box; }
 .xh-root :where(span, div, b, i, p, h1, h2, strong, label),
-.xh-sheet :where(span, div, b, i, p, h2, strong),
-.xh-pill :where(span){ color:inherit; } /* vence main span */
-.xh-root button, .xh-sheet button, .xh-pill{ font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.xh-sheet :where(span, div, b, i, p, h2, strong){ color:inherit; } /* vence main span */
+.xh-root button, .xh-sheet button{ font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .xh-root a{ color:inherit; text-decoration:none; }
 .xh-root a:focus-visible, .xh-root button:focus-visible, .xh-root input:focus-visible, .xh-sheet button:focus-visible{ outline:2px solid ${RED}; outline-offset:2px; }
-.xh-pill:focus-visible{ outline:2px solid ${INK}; outline-offset:3px; }
 .xh-d{ font-family:${typography.fontFamilyDisplay}; letter-spacing:-.035em; }
 .xh-m{ font-family:${typography.fontFamilyMono}; }
 
 /* chama viva */
 .xh-flame{ transform-origin:50% 90%; animation:xh-flick 1s ease-in-out infinite; }
 @keyframes xh-flick{ 0%,100%{transform:scale(1) rotate(-3deg)} 35%{transform:scale(1.08,1.14) rotate(3deg)} 70%{transform:scale(.95,1.04) rotate(-1deg)} }
-.xh-spark{ position:absolute; width:4px; height:4px; border-radius:50%; background:${XH.spark}; opacity:0; animation:xh-rise 1.8s ease-out infinite; }
-@keyframes xh-rise{ 0%{transform:translateY(0) scale(1); opacity:.9} 100%{transform:translateY(-26px) scale(.3); opacity:0} }
-
-/* pilula da agenda */
-.xh-pill{ position:fixed; z-index:40; left:16px; bottom:calc(64px + env(safe-area-inset-bottom) + 14px); height:48px; padding:0 18px 0 14px; border-radius:999px; border:0; display:flex; align-items:center; gap:8px; font-family:${typography.fontFamily}; font-size:14.5px; font-weight:600; white-space:nowrap; }
-.xh-pill.invite{ background:linear-gradient(135deg, ${XH.gradientFrom}, ${XH.gradientTo}); color:#fff; animation:xh-breathe 2.2s ease-in-out infinite; }
-.xh-pill.on{ background:${XH.bg}; color:${XH.ink}; border:1px solid ${XH.border}; box-shadow:0 6px 18px rgba(17,17,20,.10); }
-@keyframes xh-breathe{ 0%,100%{box-shadow:0 6px 18px rgba(234,88,12,.35), 0 0 0 0 rgba(249,115,22,.45)} 50%{box-shadow:0 8px 22px rgba(234,88,12,.45), 0 0 0 9px rgba(249,115,22,0)} }
-.xh-pill-ic{ position:relative; display:flex; width:22px; height:22px; }
-@media (min-width:1024px){ .xh-pill{ left:calc(var(--sidebar-width, 72px) + 20px); bottom:24px; transition:left 260ms cubic-bezier(.22,1,.36,1); } }
 
 /* folha do simulador e de confirmacao */
 .xh-drop{ position:fixed; inset:0; z-index:9998; background:rgba(17,17,20,.32); animation:xh-fade .18s ease; }
@@ -87,6 +75,6 @@ export const XH_CSS = `
 .xh-sim-acts .grow{ flex:1; }
 
 @media (prefers-reduced-motion:reduce){
-  .xh-flame, .xh-spark, .xh-pill.invite, .xh-sim-card, .xh-sheet, .xh-drop{ animation:none; }
+  .xh-flame, .xh-sim-card, .xh-sheet, .xh-drop{ animation:none; }
 }
 `

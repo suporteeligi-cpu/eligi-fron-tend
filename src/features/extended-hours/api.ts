@@ -28,8 +28,6 @@ export type XhDto = {
 export const LINK_MAX_DAYS = 90
 /** Mesmo teto do back (XH_MAX_PERIOD_DAYS). */
 export const XH_MAX_PERIOD_DAYS = 92
-/** A pilula aparece a partir de ~45 dias antes do periodo padrao. */
-export const XH_SEASON_LEAD_DAYS = 45
 
 function unwrap<T>(r: { data?: { data?: T } | T }): T {
   const d = r.data as { data?: T } | undefined
@@ -97,11 +95,6 @@ export function linkCovers(dto: Pick<XhDto, 'baseMaxFutureDays' | 'today'>, endD
 /** O modo esta ligado e o periodo ainda nao acabou? */
 export function isRunning(dto: XhDto): boolean {
   return !!dto.config?.active && dto.today <= dto.config.endDate
-}
-
-/** Epoca de mostrar o convite (pilula pulsando) na agenda. */
-export function inSeason(dto: XhDto): boolean {
-  return dto.today <= dto.defaults.endDate && daysBetween(dto.today, dto.defaults.startDate) <= XH_SEASON_LEAD_DAYS
 }
 
 export function initials(name: string): string {
